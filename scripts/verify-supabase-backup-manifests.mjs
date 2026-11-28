@@ -29,7 +29,7 @@ async function verifyProject(root, project, expectedRef) {
 
   const entries = new Map();
   for (const entry of manifest.files) {
-    if (!entry || typeof entry.name !== "string" || path.basename(entry.name) !== entry.name) {
+    if (!entry || typeof entry.name !== "string" || /[\\/]/.test(entry.name) || entry.name === "." || entry.name === "..") {
       fail(`${project}: unsafe or invalid manifest filename`);
     }
     if (entries.has(entry.name)) fail(`${project}: duplicate manifest entry ${entry.name}`);
