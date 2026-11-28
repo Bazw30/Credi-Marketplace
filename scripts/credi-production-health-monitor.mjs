@@ -4,7 +4,7 @@ const endpoint = process.env.CREDI_HEALTH_URL;
 if (!endpoint) throw new Error("CREDI_HEALTH_URL is required");
 
 const parsed = new URL(endpoint);
-if (parsed.protocol !== "https:" || parsed.hostname !== "credi-marketplace-afiliados.vercel.app") {
+if (parsed.protocol !== "https:" || parsed.hostname !== "credi-marketplace-afiliados.vercel.app" || parsed.pathname !== "/api/health/ready" || parsed.search) {
   throw new Error("Health monitor is restricted to the canonical HTTPS production host");
 }
 
