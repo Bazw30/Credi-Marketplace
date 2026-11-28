@@ -63,6 +63,35 @@ const contracts = [
     description: "Payment rails enforce CSRF, rate limiting, method validation and idempotency binding",
   },
   {
+    file: "src/app/api/billing/checkout/route.ts",
+    required: [
+      "isSameOrigin(request)",
+      "distributedRateLimit",
+      "idempotency_key",
+      "idempotencyKey);",
+    ],
+    forbidden: [],
+    description: "Subscription checkout applies CSRF, rate limiting and Stripe idempotency",
+  },
+  {
+    file: "src/app/pricing/page.tsx",
+    required: [
+      'name="idempotency_key"',
+      "randomUUID()",
+    ],
+    forbidden: [],
+    description: "Pricing form supplies a fresh idempotency key for each rendered checkout form",
+  },
+  {
+    file: "src/lib/billing/stripe.ts",
+    required: [
+      "idempotencyKey?: string",
+      "'Idempotency-Key': idempotencyKey",
+    ],
+    forbidden: [],
+    description: "Billing Stripe client forwards idempotency keys to Stripe",
+  },
+  {
     file: "src/app/account/verificacion/page.tsx",
     required: [
       "documentType: type",
