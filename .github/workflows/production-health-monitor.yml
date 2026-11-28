@@ -32,7 +32,7 @@ jobs:
 
       - name: Probe production health endpoint
         env:
-          CREDI_HEALTH_URL: https://credi-marketplace-afiliados.vercel.app/api/health
+          CREDI_HEALTH_URL: https://credi-marketplace-afiliados.vercel.app/api/health/ready
         run: node scripts/credi-production-health-monitor.mjs
 
       - name: Preserve sanitized health evidence
