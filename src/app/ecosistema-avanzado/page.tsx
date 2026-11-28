@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BarChart3, Bot, Code2, Coins, Handshake, LayoutGrid, RefreshCw, ShieldCheck, WalletCards } from 'lucide-react'
 
@@ -30,6 +30,7 @@ export default function AdvancedCommercePage(){
  const [paymentMethod,setPaymentMethod]=useState('stripe')
  const [recipient,setRecipient]=useState('')
  const [transferAmount,setTransferAmount]=useState('')
+ const transferIntentRef=useRef<{fingerprint:string;key:string}|null>(null)
  const [appName,setAppName]=useState('')
  const [appSlug,setAppSlug]=useState('')
 
@@ -63,11 +64,16 @@ export default function AdvancedCommercePage(){
  async function transfer(){
   const amount=Number(transferAmount)
   if(!recipient||!Number.isFinite(amount)||amount<=0)return setStatus('Completa destinatario e importe para la transferencia.')
+  const fingerprint=JSON.stringify({to_user_id:recipient.trim(),amount,currency:'USD'})
+  if(!transferIntentRef.current||transferIntentRef.current.fingerprint!==fingerprint){
+   transferIntentRef.current={fingerprint,key:crypto.randomUUID()}
+  }
+  const idempotencyKey=transferIntentRef.current.key
   try{
-   const response=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to_user_id:recipient,amount,currency:'USD'})})
+   const response=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({to_user_id:recipient.trim(),amount,currency:'USD',idempotency_key:idempotencyKey})})
    const data=await response.json() as {error?:unknown}
    if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Transferencia fallida')
-   setTransferAmount('');setRecipient('');setStatus('Transferencia interna registrada.');await refresh()
+   transferIntentRef.current=null;setTransferAmount('');setRecipient('');setStatus('Transferencia interna registrada.');await refresh()
   }catch(error){setStatus(error instanceof Error?error.message:'Error de wallet')}
  }
 
