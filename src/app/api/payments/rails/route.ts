@@ -24,8 +24,18 @@ export async function POST(request: Request) {
     const order = await getPayableOrder(supabase, orderId, user.id)
     const key = typeof body.idempotency_key === 'string' && body.idempotency_key.trim() ? body.idempotency_key.trim().slice(0, 200) : `${method}_order_${order.id}_${user.id}`
     if (key.length < 16) return json({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400)
-    const { data: existing } = await supabase.from('payment_orchestrations').select('id,order_id,amount,currency,method_type,provider,status,provider_reference,client_reference,metadata,expires_at,created_at').eq('idempotency_key', key).maybeSingle()
-    if (existing) return json({ ok: true, idempotent: true, payment: existing })
+    const { data: existing } = await supabase.from('payment_orchestrations').select('id,user_id,order_id,amount,currency,method_type,provider,status,provider_reference,client_reference,metadata,expires_at,created_at').eq('idempotency_key', key).maybeSingle()
+    if (existing) {
+      const expectedCurrency = method === 'crypto' ? 'USDC' : order.currency
+      const sameRequest =
+        existing.user_id === user.id &&
+        existing.order_id === order.id &&
+        existing.method_type === method &&
+        Math.round(Number(existing.amount) * 100) === Math.round(order.amount * 100) &&
+        String(existing.currency).toUpperCase() === String(expectedCurrency).toUpperCase()
+      if (!sameRequest) return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409)
+      return json({ ok: true, idempotent: true, payment: existing })
+    }
 
     if (method === 'stripe') {
       const { data: items, error } = await supabase.from('order_items').select('product_title,quantity,unit_price,subtotal').eq('order_id', order.id).order('created_at', { ascending: true })
