@@ -62,7 +62,7 @@ jobs:
 
       - name: Upload audit evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: credi-self-healing-preflight-${{ github.run_id }}
           path: |
