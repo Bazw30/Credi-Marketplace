@@ -1,4 +1,5 @@
 import { GET as readinessCheck } from "../route"
+import { requestIdFrom } from "@/lib/api/contract"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,7 +15,7 @@ export async function HEAD(request: Request) {
     headers: {
       "Cache-Control": "no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
-      "X-Request-ID": response.headers.get("X-Request-ID") ?? "",
+      "X-Request-ID": response.headers.get("X-Request-ID") ?? requestIdFrom(request),
     },
   })
 }
