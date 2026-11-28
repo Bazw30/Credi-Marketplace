@@ -61,7 +61,9 @@ No agent receives standing permission to mutate production schema, wallet balanc
 
 - `scripts/credi-self-healing-audit.mjs`: read-only Poka-Yoke preflight for package/lock consistency, migration filename uniqueness, and prohibited unattended Supabase CLI commands.
 - `.github/workflows/self-healing.yml`: manual, six-hour scheduled, and change-triggered preflight with retained evidence.
-- `scripts/credi-production-health-monitor.mjs` and `.github/workflows/production-health-monitor.yml`: HTTPS production health probe every 15 minutes, bounded retries, strict checks for HTTP 200, application status, database operation, and authentication configuration; sanitized evidence artifact.
+- `src/app/api/health/live/route.ts`: dependency-free liveness probe that reports process availability without querying downstream services.
+- `src/app/api/health/ready/route.ts`: explicit readiness probe that delegates to the dependency-aware health contract.
+- `scripts/credi-production-health-monitor.mjs` and `.github/workflows/production-health-monitor.yml`: HTTPS readiness probe every 15 minutes, bounded retries, strict checks for HTTP 200, application status, database operation, and authentication configuration; sanitized evidence artifact.
 - The production monitor is intentionally read-only. A failed probe fails the workflow and uses GitHub Actions notifications; it does not restart services, roll back deployments, or mutate data.
 - The current `/api/health` contract only actively queries the products table and checks Supabase configuration for authentication. Storage, messaging, media, and provider states are configuration indicators, not end-to-end service probes. Those components must not be certified healthy from this endpoint alone.
 
