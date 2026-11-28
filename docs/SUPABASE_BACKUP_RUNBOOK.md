@@ -5,11 +5,11 @@ This runbook is a hard prerequisite for database repair, migration reconciliatio
 ## Safety contract
 
 - Export only; do not apply DDL or DML.
-- Do not run \`supabase db push\`, \`supabase migration repair\`, or \`supabase db reset\`.
-- Create all six files before reviewing or changing migration history:
-  - Production: \`roles.sql\`, \`schema.sql\`, \`data.sql\`
-  - Preview: \`roles.sql\`, \`schema.sql\`, \`data.sql\`
-- Keep the dump directory outside the repository. Never commit or upload raw \`data.sql\` to a public repository.
+- Do not run `supabase db push`, `supabase migration repair`, or `supabase db reset`.
+- Create all six SQL files before reviewing or changing migration history:
+  - Production: `roles.sql`, `schema.sql`, `data.sql`
+  - Preview: `roles.sql`, `schema.sql`, `data.sql`
+- Keep the dump directory outside the repository. Never commit or upload raw `data.sql` to a public repository.
 - Preserve the generated SHA-256 manifest with the backup set.
 
 ## Requirements
@@ -23,18 +23,34 @@ This runbook is a hard prerequisite for database repair, migration reconciliatio
 
 From the repository root:
 
-\`\`\`powershell
+```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\backup-supabase-projects.ps1
-\`\`\`
+```
 
 The script prompts separately for the Production and Preview PostgreSQL URLs using hidden input. It writes backups under:
 
-\`\`\`text
+```text
 $HOME\CrediMarketplace-Backups\<timestamp>\<production|preview>\
-\`\`\`
+```
 
-Each project folder contains three SQL dumps and a \`manifest.json\` with file sizes and SHA-256 hashes. The script stops if Docker is unavailable, a dump command fails, or any file is missing/empty.
+**Credential handling:** hidden PowerShell input prevents the URL from being echoed in the terminal, but the current script passes the URL to the Supabase CLI as a process argument. Run it only on a trusted local machine with access restricted to the user account; do not run it on a shared host, record process command lines, or paste connection strings into chat. This is not equivalent to keeping the password out of the process command line.
+
+Each project folder contains three SQL dumps and a `manifest.json` with file sizes and SHA-256 hashes. The script stops if Docker is unavailable, a dump command fails, or any file is missing/empty.
+
+## Verify the six SQL dumps
+
+After the script finishes, from the repository root run:
+
+```powershell
+node scripts/verify-supabase-backup-manifests.mjs "$HOME\CrediMarketplace-Backups\<timestamp>"
+```
+
+The verifier checks both project refs, all six files, byte counts, and SHA-256 hashes. It never prints SQL contents. Its isolated self-test can be run with:
+
+```powershell
+node scripts/verify-supabase-backup-manifests.mjs --self-test
+```
 
 ## Restore validation
 
@@ -46,4 +62,6 @@ Do not restore over either live project. Restore into a disposable isolated Post
 - auth/storage references and KYC metadata,
 - application smoke tests against the isolated restore.
 
-The SQL files are sensitive database exports. Encrypt them at rest and restrict local filesystem access. Share only the manifest and non-sensitive verification summaries unless a secure private transfer path has been agreed.
+**Coverage limitation:** SQL dumps are not a complete platform backup. In particular, object bytes stored in Supabase Storage are not contained in PostgreSQL SQL dumps. Verify separately how Auth-managed data, Storage metadata, bucket configuration, secrets, Edge Function configuration, and object bytes are backed up for the current Supabase CLI version and project setup. Do not certify a restore drill until those separate components have been included or explicitly documented as out of scope.
+
+The SQL files are sensitive database exports. Encrypt them at rest and restrict local filesystem access. Share only the two manifests and non-sensitive verification summaries unless a secure private transfer path has been agreed.
