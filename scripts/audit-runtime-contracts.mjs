@@ -105,6 +105,36 @@ const contracts = [
     description: "KYC UI matches the private upload function and bucket contract",
   },
   {
+    file: "scripts/backup-supabase-projects.ps1",
+    required: [
+      '"db", "dump"',
+      '"--role-only"',
+      '"--data-only"',
+      "Get-FileHash",
+    ],
+    forbidden: [
+      "db push",
+      "migration repair",
+      "db reset",
+    ],
+    description: "SQL backup script is export-only and writes SHA-256 manifests",
+  },
+  {
+    file: "scripts/backup-supabase-storage.ps1",
+    required: [
+      "aws s3 sync",
+      "aws s3api head-object",
+      "Get-FileHash",
+      "AWS_SECRET_ACCESS_KEY",
+    ],
+    forbidden: [
+      "aws s3 rm",
+      "aws s3api delete",
+      "--delete",
+    ],
+    description: "Storage backup downloads objects and does not delete remote data",
+  },
+  {
     file: "src/app/api/health/live/route.ts",
     required: [
       'check: "liveness"',
