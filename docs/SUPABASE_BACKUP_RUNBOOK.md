@@ -52,6 +52,41 @@ The verifier checks both project refs, all six files, byte counts, and SHA-256 h
 node scripts/verify-supabase-backup-manifests.mjs --self-test
 ```
 
+
+## Supabase Storage object backup (separate from SQL dumps)
+
+The SQL backup does not contain the actual file bytes stored in Supabase Storage. Back up the three buckets separately for both projects.
+
+Requirements:
+- AWS CLI installed locally.
+- S3 protocol enabled in each Supabase project's Storage configuration.
+- S3 endpoint and region copied from the project's Storage > Configuration > S3 section.
+- A generated S3 Access Key ID and Secret Access Key for each project.
+
+Run from the repository root:
+
+```powershell
+.\scripts\backup-supabase-storage.ps1
+```
+
+The script exports `marketplace-media`, `kyc-documents` and `kyb-documents` from Production and Preview. It downloads objects, checks each downloaded file size, calculates SHA-256, and records object keys, ETags, last-modified times, content types, cache headers and custom metadata in per-project manifests.
+
+Verify the object backups:
+
+```powershell
+node scripts/verify-supabase-storage-backup.mjs "$HOME\CrediMarketplace-Backups\storage-<timestamp>"
+```
+
+The verifier checks every object file, byte count, SHA-256, bucket totals and project identity. Its isolated self-test can be run with:
+
+```powershell
+node scripts/verify-supabase-storage-backup.mjs --self-test
+```
+
+**Critical credential warning:** Supabase S3 access keys provide broad access across Storage buckets and bypass RLS. Use them only on a trusted local machine, never put them in GitHub Actions or chat, and revoke the temporary keys after the backup is verified. The Storage manifests contain object keys and metadata that may reveal user or KYC information; keep them private and encrypted.
+
+The S3 protocol must be enabled in Storage settings. Use the exact endpoint and region shown by Supabase; do not guess them. See the official [S3 compatibility guide](https://supabase.com/docs/guides/storage/s3/compatibility), [S3 authentication guide](https://supabase.com/docs/guides/storage/s3/authentication), and [object download guide](https://supabase.com/docs/guides/storage/management/download-objects).
+
 ## Restore validation
 
 Do not restore over either live project. Restore into a disposable isolated PostgreSQL/Supabase environment first, using a single transaction and stop-on-error. Verify:
