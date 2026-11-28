@@ -73,9 +73,9 @@ export async function POST(request: Request) {
     return json({ error: 'SELF_TRANSFER_NOT_ALLOWED', request_id: requestId }, 409, requestId)
   }
 
-  const idempotencyKey = parsed.data.idempotency_key ?? request.headers.get('Idempotency-Key')?.trim() ?? requestId
-  if (idempotencyKey.length < 16 || idempotencyKey.length > 200) {
-    return json({ error: 'INVALID_IDEMPOTENCY_KEY', request_id: requestId }, 400, requestId)
+  const idempotencyKey = parsed.data.idempotency_key ?? request.headers.get('Idempotency-Key')?.trim()
+  if (!idempotencyKey || idempotencyKey.length < 16 || idempotencyKey.length > 200) {
+    return json({ error: 'IDEMPOTENCY_KEY_REQUIRED', request_id: requestId }, 400, requestId)
   }
 
   const { data, error } = await supabase.rpc('wallet_transfer', {
