@@ -105,6 +105,36 @@ const contracts = [
     description: "KYC UI matches the private upload function and bucket contract",
   },
   {
+    file: "src/app/api/health/live/route.ts",
+    required: [
+      'check: "liveness"',
+      "status: 200",
+    ],
+    forbidden: [
+      "createClient(",
+      "supabase.from(",
+    ],
+    description: "Liveness probe is dependency-free and does not fail when a downstream service is unavailable",
+  },
+  {
+    file: "src/app/api/health/ready/route.ts",
+    required: [
+      "readinessCheck(request)",
+      "requestIdFrom(request)",
+    ],
+    forbidden: [],
+    description: "Readiness probe delegates to the dependency-aware health contract",
+  },
+  {
+    file: "scripts/credi-production-health-monitor.mjs",
+    required: [
+      'parsed.pathname !== "/api/health/ready"',
+      "checks.database === \"operational\"",
+    ],
+    forbidden: [],
+    description: "Production monitor is restricted to the readiness endpoint",
+  },
+  {
     file: "supabase/migrations/20261128230000_fix_wallet_transfer_rpc_security_definer.sql",
     required: [
       "SECURITY DEFINER",
