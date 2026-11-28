@@ -60,6 +60,20 @@ jobs:
       - name: Test backup manifest verifier with isolated fixtures
         run: node scripts/verify-supabase-backup-manifests.mjs --self-test
 
+      - name: Test Storage backup verifier with isolated fixtures
+        run: node scripts/verify-supabase-storage-backup.mjs --self-test
+
+      - name: Parse PowerShell backup scripts
+        shell: pwsh
+        run: |
+          $files = @('scripts/backup-supabase-projects.ps1', 'scripts/backup-supabase-storage.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+          }
+
       - name: Audit wallet and KYC runtime contracts
         run: node scripts/audit-runtime-contracts.mjs
 
