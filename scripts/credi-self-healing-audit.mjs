@@ -3,7 +3,6 @@ import path from "node:path";
 
 const root = process.cwd();
 const failures = [];
-const warnings = [];
 const required = [
   "package.json",
   "package-lock.json",
