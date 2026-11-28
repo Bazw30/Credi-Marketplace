@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { stripeRequest, type StripeCheckoutSession } from "@/lib/billing/stripe";
+import { isSameOrigin } from "@/lib/security/csrf";
+import { distributedRateLimit } from "@/lib/security/rate-limit";
+import { getRequestIp } from "@/lib/security/auth";
 
 const PLAN_CODES = new Set(["creator", "business", "enterprise"]);
 const INTERVALS = new Set(["monthly", "yearly"]);
@@ -18,13 +21,20 @@ export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
 
   try {
+    if (!isSameOrigin(request)) return jsonError("Origen no autorizado.", "CSRF_VALIDATION_FAILED", 403);
     const supabase = await createClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return NextResponse.redirect(new URL("/login", appUrl()), 303);
+    const limit = await distributedRateLimit(supabase, `billing-checkout:${auth.user.id}:${getRequestIp(request)}`, { limit: 10, windowMs: 60_000 });
+    if (!limit.success) return jsonError("Demasiadas solicitudes. Inténtalo más tarde.", "RATE_LIMITED", 429);
 
     const form = await request.formData();
     const planCode = String(form.get("plan") ?? "");
     const interval = String(form.get("interval") ?? "monthly");
+    const idempotencyKey = String(form.get("idempotency_key") ?? "").trim();
+    if (!/^[A-Za-z0-9._:-]{16,200}$/.test(idempotencyKey)) {
+      return NextResponse.json({ error: "IDEMPOTENCY_KEY_REQUIRED" }, { status: 400 });
+    }
 
     if (!PLAN_CODES.has(planCode) || !INTERVALS.has(interval)) {
       return NextResponse.json({ error: "PLAN_OR_INTERVAL_INVALID" }, { status: 400 });
@@ -76,7 +86,7 @@ export async function POST(request: Request) {
 
     let session: StripeCheckoutSession;
     try {
-      session = await stripeRequest<StripeCheckoutSession>("/checkout/sessions", { method: "POST", body: params });
+      session = await stripeRequest<StripeCheckoutSession>("/checkout/sessions", { method: "POST", body: params }, idempotencyKey);
     } catch (stripeError) {
       const message = stripeError instanceof Error ? stripeError.message : "Stripe request failed";
       console.error(`[billing.checkout:${requestId}] Stripe failed`, { message, planCode, interval });
