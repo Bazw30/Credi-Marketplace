@@ -1,0 +1,83 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+const root = process.cwd();
+const failures = [];
+
+const contracts = [
+  {
+    file: "src/app/api/wallet/route.ts",
+    required: [
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "p_idempotency_key: idempotencyKey",
+      "request.headers.get('Idempotency-Key')",
+    ],
+    forbidden: [
+      "?? requestId",
+    ],
+    description: "wallet API requires caller-stable idempotency",
+  },
+  {
+    file: "src/app/ecosistema-avanzado/page.tsx",
+    required: [
+      "transferIntentRef",
+      "crypto.randomUUID()",
+      "'Idempotency-Key':idempotencyKey",
+      "idempotency_key:idempotencyKey",
+    ],
+    forbidden: [],
+    description: "wallet UI reuses the key for retries of an unchanged payload",
+  },
+  {
+    file: "src/app/account/verificacion/page.tsx",
+    required: [
+      "documentType: type",
+      "10 * 1024 * 1024",
+      "máximo 10 MB",
+    ],
+    forbidden: [
+      "20 * 1024 * 1024",
+      "máximo 20 MB",
+    ],
+    description: "KYC UI matches the private upload function and bucket contract",
+  },
+  {
+    file: "supabase/migrations/20261128230000_fix_wallet_transfer_rpc_security_definer.sql",
+    required: [
+      "SECURITY DEFINER",
+      "SET search_path = ''",
+      "SELECT private.wallet_transfer($1, $2, $3, $4)",
+      "REVOKE ALL ON FUNCTION private.wallet_transfer",
+      "WALLET_TRANSFER_PUBLIC_WRAPPER_CONTRACT_FAILED",
+    ],
+    forbidden: [],
+    description: "wallet transfer candidate has a locked-down definer wrapper and assertions",
+  },
+];
+
+for (const contract of contracts) {
+  let content;
+  try {
+    content = await readFile(path.join(root, contract.file), "utf8");
+  } catch (error) {
+    failures.push(`${contract.file}: unreadable (${error.message})`);
+    continue;
+  }
+
+  for (const token of contract.required) {
+    if (!content.includes(token)) failures.push(`${contract.file}: missing required contract token: ${token}`);
+  }
+  for (const token of contract.forbidden) {
+    if (content.includes(token)) failures.push(`${contract.file}: forbidden contract token found: ${token}`);
+  }
+  console.log(`${failures.length ? "CHECKED" : "CHECKED"}: ${contract.description}`);
+}
+
+if (failures.length) {
+  console.error("CREDI RUNTIME CONTRACT AUDIT: BLOCKED");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exitCode = 1;
+} else {
+  console.log("CREDI RUNTIME CONTRACT AUDIT: PASSED");
+  console.log("Mode: static source assertions only; no network, secrets, or database mutations.");
+}
