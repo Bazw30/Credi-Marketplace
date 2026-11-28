@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles, Zap } from "lucide-react";
+import { randomUUID } from "node:crypto";
 import { commercialPlanFeatures, formatPlanPrice, getPublicCommercialPlans } from "@/lib/billing/plans";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ function CheckoutButton({ planCode }: { planCode: string }) {
   return (
     <form action="/api/billing/checkout" method="post" className="space-y-3">
       <input type="hidden" name="plan" value={planCode} />
+      <input type="hidden" name="idempotency_key" value={randomUUID()} />
       <label className="sr-only" htmlFor={`billing-interval-${planCode}`}>Periodicidad de facturación</label>
       <select id={`billing-interval-${planCode}`} name="interval" defaultValue="monthly" className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3 text-sm font-bold text-[var(--foreground)] outline-none focus:ring-2 focus:ring-[var(--primary)]/30">
         <option value="monthly">Facturación mensual</option>
