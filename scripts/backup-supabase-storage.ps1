@@ -55,6 +55,9 @@ foreach ($project in $projects) {
   $env:AWS_SECRET_ACCESS_KEY = $secretKey
   $env:AWS_DEFAULT_REGION = $region
   $env:AWS_EC2_METADATA_DISABLED = "true"
+  $configFile = Join-Path $env:TEMP ("credi-s3-" + $stamp + "-" + $project.Name + ".config")
+  @("[default]", "region = $region", "s3 =", "  addressing_style = path") | Set-Content -LiteralPath $configFile -Encoding ASCII
+  $env:AWS_CONFIG_FILE = $configFile
 
   try {
     $bucketManifests = @()
@@ -76,21 +79,39 @@ foreach ($project in $projects) {
 
       $objectManifest = @()
       foreach ($object in $objects) {
-        $relative = ([string]$object.Key).Replace("/", [IO.Path]::DirectorySeparatorChar)
+        $key = [string]$object.Key
+        if ([IO.Path]::IsPathRooted($key) -or $key.Contains("\") -or $key -match '(^|/)\.\.?(/|$)') {
+          throw "Clave de objeto con ruta no segura; requiere revisión manual: $bucket/$key"
+        }
+        $relative = $key.Replace("/", [IO.Path]::DirectorySeparatorChar)
         $localPath = Join-Path $destination $relative
+        $fullLocalPath = [IO.Path]::GetFullPath($localPath)
+        $fullRoot = [IO.Path]::GetFullPath($destination).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        if (-not $fullLocalPath.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)) {
+          throw "La clave de objeto sale del directorio de backup: $bucket/$key"
+        }
         if (-not (Test-Path -LiteralPath $localPath -PathType Leaf)) {
-          throw "Objeto no descargado: $bucket/$($object.Key)"
+          throw "Objeto no descargado: $bucket/$key"
         }
         $item = Get-Item -LiteralPath $localPath
         if ([int64]$item.Length -ne [int64]$object.Size) {
-          throw "Tamaño incorrecto para $bucket/$($object.Key)"
+          throw "Tamaño incorrecto para $bucket/$key"
         }
+        $headText = & aws s3api head-object --bucket $bucket --key $key --endpoint-url $endpoint --region $region --output json 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) {
+          throw "No fue posible leer metadata de $bucket/$key : $headText"
+        }
+        $head = $headText | ConvertFrom-Json
         $hash = Get-FileHash -LiteralPath $localPath -Algorithm SHA256
         $objectManifest += [pscustomobject]@{
-          key = [string]$object.Key
+          key = $key
           bytes = [int64]$item.Length
-          etag = [string]$object.ETag
-          last_modified = [string]$object.LastModified
+          etag = [string]$head.ETag
+          last_modified = [string]$head.LastModified
+          content_type = [string]$head.ContentType
+          cache_control = [string]$head.CacheControl
+          content_disposition = [string]$head.ContentDisposition
+          metadata = $head.Metadata
           sha256 = $hash.Hash.ToLowerInvariant()
         }
       }
@@ -124,6 +145,8 @@ foreach ($project in $projects) {
     $env:AWS_SECRET_ACCESS_KEY = $null
     $env:AWS_DEFAULT_REGION = $null
     $env:AWS_EC2_METADATA_DISABLED = $null
+    $env:AWS_CONFIG_FILE = $null
+    if (Test-Path -LiteralPath $configFile) { Remove-Item -LiteralPath $configFile -Force }
     $accessKey = $null
     $secretKey = $null
   }
