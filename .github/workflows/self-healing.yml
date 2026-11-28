@@ -60,6 +60,9 @@ jobs:
       - name: Test backup manifest verifier with isolated fixtures
         run: node scripts/verify-supabase-backup-manifests.mjs --self-test
 
+      - name: Audit wallet and KYC runtime contracts
+        run: node scripts/audit-runtime-contracts.mjs
+
       - name: Run Credi self-healing preflight
         run: node scripts/credi-self-healing-audit.mjs
 
