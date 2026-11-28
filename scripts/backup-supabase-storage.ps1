@@ -51,15 +51,16 @@ foreach ($project in $projects) {
     throw "Endpoint, región o credenciales S3 inválidos para $($project.Name)."
   }
 
+  $endpoint = $uri.GetLeftPart([UriPartial]::Path).TrimEnd("/")
   $env:AWS_ACCESS_KEY_ID = $accessKey
   $env:AWS_SECRET_ACCESS_KEY = $secretKey
   $env:AWS_DEFAULT_REGION = $region
   $env:AWS_EC2_METADATA_DISABLED = "true"
   $configFile = Join-Path $env:TEMP ("credi-s3-" + $stamp + "-" + $project.Name + ".config")
-  @("[default]", "region = $region", "s3 =", "  addressing_style = path") | Set-Content -LiteralPath $configFile -Encoding ASCII
-  $env:AWS_CONFIG_FILE = $configFile
 
   try {
+    @("[default]", "region = $region", "s3 =", "  addressing_style = path") | Set-Content -LiteralPath $configFile -Encoding ASCII
+    $env:AWS_CONFIG_FILE = $configFile
     $bucketManifests = @()
     foreach ($bucket in $buckets) {
       Write-Host "Exportando bucket $bucket..."
