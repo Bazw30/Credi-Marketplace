@@ -29,6 +29,40 @@ const contracts = [
     description: "wallet UI reuses the key for retries of an unchanged payload",
   },
   {
+    file: "src/app/ecosistema-avanzado/page.tsx",
+    required: [
+      "'/api/payments/rails'",
+      "order_id:orderId",
+      "idempotency_key:idempotencyKey",
+      "paymentIntentRef",
+    ],
+    forbidden: [
+      "'/api/payments/orchestrator',{method:'POST'",
+    ],
+    description: "Advanced Commerce uses the order-backed payment rail and stable idempotency",
+  },
+  {
+    file: "src/components/checkout/PaymentRailPanel.tsx",
+    required: [
+      "intentRef",
+      "crypto.randomUUID()",
+      "'Idempotency-Key': key",
+    ],
+    forbidden: [],
+    description: "Checkout payment panel preserves its idempotency key for retries",
+  },
+  {
+    file: "src/app/api/payments/rails/route.ts",
+    required: [
+      "isSameOrigin(request)",
+      "distributedRateLimit",
+      "INVALID_PAYMENT_METHOD",
+      "IDEMPOTENCY_KEY_REUSED",
+    ],
+    forbidden: [],
+    description: "Payment rails enforce CSRF, rate limiting, method validation and idempotency binding",
+  },
+  {
     file: "src/app/account/verificacion/page.tsx",
     required: [
       "documentType: type",
