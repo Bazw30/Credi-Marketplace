@@ -13,7 +13,7 @@ The following operations are prohibited in unattended CI, bots, and agents:
 - `supabase db reset`
 - Production schema drops, truncations, bulk permission changes, or destructive data rewrites.
 
-The new preflight checks automation source for the prohibited Supabase CLI commands. It is read-only and does not connect to or mutate either remote project.
+The preflight checks automation source for prohibited Supabase CLI commands. It is read-only and does not connect to or mutate either remote project.
 
 ## Self-healing levels
 
@@ -57,11 +57,13 @@ No agent receives standing permission to mutate production schema, wallet balanc
 - Database rollback is a separately reviewed forward-fix or restore plan; never assume SQL migrations are safely reversible.
 - Preserve logs, deployment IDs, commit SHAs, migration hashes, and incident timelines.
 
-## Current work introduced by this branch
+## Automation currently added by this branch
 
-- `scripts/credi-self-healing-audit.mjs`: read-only Poka-Yoke preflight for manifest/lock consistency, migration filename uniqueness, and prohibited unattended Supabase CLI commands.
+- `scripts/credi-self-healing-audit.mjs`: read-only Poka-Yoke preflight for package/lock consistency, migration filename uniqueness, and prohibited unattended Supabase CLI commands.
 - `.github/workflows/self-healing.yml`: manual, six-hour scheduled, and change-triggered preflight with retained evidence.
-- This automation does not access production secrets, does not deploy, and does not mutate Supabase.
+- `scripts/credi-production-health-monitor.mjs` and `.github/workflows/production-health-monitor.yml`: HTTPS production health probe every 15 minutes, bounded retries, strict checks for HTTP 200, application status, database operation, and authentication configuration; sanitized evidence artifact.
+- The production monitor is intentionally read-only. A failed probe fails the workflow and uses GitHub Actions notifications; it does not restart services, roll back deployments, or mutate data.
+- The current `/api/health` contract only actively queries the products table and checks Supabase configuration for authentication. Storage, messaging, media, and provider states are configuration indicators, not end-to-end service probes. Those components must not be certified healthy from this endpoint alone.
 
 ## Mandatory release gates still requiring evidence
 
