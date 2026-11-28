@@ -57,6 +57,9 @@ jobs:
       - name: Validate dependency lockfile without installing packages
         run: npm ci --dry-run --ignore-scripts --no-audit --no-fund
 
+      - name: Test backup manifest verifier with isolated fixtures
+        run: node scripts/verify-supabase-backup-manifests.mjs --self-test
+
       - name: Run Credi self-healing preflight
         run: node scripts/credi-self-healing-audit.mjs
 
