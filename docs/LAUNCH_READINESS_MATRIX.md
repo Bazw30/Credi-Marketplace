@@ -58,7 +58,7 @@ This matrix separates live observations, code changes in the review branch, and 
 | Control | Current evidence | Status |
 |---|---|---|
 | Existing health endpoint | Checks Supabase query against `products` and configuration values | Basic health only |
-| New production health monitor | Scheduled every 15 minutes in the review branch; not yet executed on default branch | Pending CI/merge |
+| Liveness/readiness | Review branch adds dependency-free `/api/health/live` and dependency-aware `/api/health/ready` endpoints | Code prepared; runtime probe pending |
 | Runtime service probes | Storage, chat, media, Stripe, email and background jobs are not all actively probed by current health route | **Incomplete** |
 | Application rollback | Vercel immutable deployments support rollback; no recent controlled rollback drill recorded | Pending drill |
 | Database recovery | No isolated restore or RTO/RPO measurement | **Blocked** |
