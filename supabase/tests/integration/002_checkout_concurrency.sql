@@ -30,14 +30,14 @@ BEGIN
     JOIN pg_class t ON t.oid = c.conrelid
     JOIN pg_namespace n ON n.oid = t.relnamespace
     WHERE n.nspname = 'public' AND t.relname = 'inventory'
-      AND c.contype = 'c' AND pg_get_constraintdef(c.oid) ILIKE '%available_quantity%>=%0%'
+      AND c.contype = 'c' AND replace(pg_get_constraintdef(c.oid), ' ', '') ILIKE '%available_quantity>=0%'
   ) INTO v_inventory_check;
   SELECT EXISTS (
     SELECT 1 FROM pg_constraint c
     JOIN pg_class t ON t.oid = c.conrelid
     JOIN pg_namespace n ON n.oid = t.relnamespace
     WHERE n.nspname = 'public' AND t.relname = 'products'
-      AND c.contype = 'c' AND pg_get_constraintdef(c.oid) ILIKE '%stock%>=%0%'
+      AND c.contype = 'c' AND replace(pg_get_constraintdef(c.oid), ' ', '') ILIKE '%stock>=0%'
   ) INTO v_product_stock_check;
   IF NOT v_inventory_check OR NOT v_product_stock_check THEN
     RAISE EXCEPTION 'Non-negative inventory/product stock constraints are missing';
