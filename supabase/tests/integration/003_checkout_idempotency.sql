@@ -1,257 +1,73 @@
-```sql
--- ============================================================
--- Credi Marketplace
--- Integration Test 003
--- Checkout Idempotency
---
--- OBJETIVO
--- Verificar que el mismo Idempotency-Key no pueda producir
--- múltiples órdenes.
---
--- INVARIANTES:
---   1. Misma clave + mismo usuario = misma operación.
---   2. No se crean órdenes duplicadas.
---   3. No se crean order_items duplicados.
---   4. No se descuenta inventario dos veces.
---   5. La respuesta almacenada puede reutilizarse.
---   6. Una clave no puede reutilizarse para otra operación.
---
--- ============================================================
-
+-- Credi Marketplace — Integration Test 003: checkout idempotency.
+-- Exercises the real checkout RPC twice with the same key and request.
+-- All fixture mutations are rolled back by the outer transaction.
+-- Run only against an isolated database restored from verified backups.
 BEGIN;
-
 SET LOCAL TIME ZONE 'UTC';
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
-
-CREATE OR REPLACE FUNCTION pg_temp.assert_true(
-  p_condition boolean,
-  p_message text
-)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF NOT COALESCE(p_condition, false) THEN
-    RAISE EXCEPTION
-      'IDEMPOTENCY TEST FAILED: %',
-      p_message;
-  END IF;
-END;
-$$;
-
-
--- ------------------------------------------------------------
--- Tabla requerida
--- ------------------------------------------------------------
-
-SELECT pg_temp.assert_true(
-  to_regclass('public.idempotency_keys') IS NOT NULL,
-  'Debe existir public.idempotency_keys.'
-);
-
-
--- ------------------------------------------------------------
--- Restricción UNIQUE
--- ------------------------------------------------------------
-
-DO $$
+DO $test$
 DECLARE
-  v_unique_exists boolean;
+  v_buyer uuid;
+  v_product uuid;
+  v_key text := 'checkout-idempotency-' || replace(gen_random_uuid()::text, '-', '');
+  v_items jsonb;
+  v_first record;
+  v_second record;
+  v_stock_before integer;
+  v_stock_after integer;
+  v_available_before integer;
+  v_available_after integer;
+  v_reserved_before integer;
+  v_reserved_after integer;
+  v_orders_before bigint;
+  v_orders_after bigint;
+  v_idempotency_count bigint;
+  v_index_exists boolean;
 BEGIN
-
+  IF to_regprocedure('public.create_pending_order_batch(uuid,jsonb,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'Required checkout RPC is missing';
+  END IF;
+  SELECT id INTO v_buyer FROM public.profiles ORDER BY created_at, id LIMIT 1;
+  IF v_buyer IS NULL THEN RAISE EXCEPTION 'No existing profile fixture is available'; END IF;
+  SELECT p.id, p.stock, i.available_quantity, i.reserved_quantity
+    INTO v_product, v_stock_before, v_available_before, v_reserved_before
+  FROM public.products p JOIN public.inventory i ON i.product_id = p.id
+  WHERE p.is_active = true AND p.stock >= 2 AND i.available_quantity >= 2
+  ORDER BY p.created_at NULLS LAST, p.id LIMIT 1;
+  IF v_product IS NULL THEN RAISE EXCEPTION 'No active product with at least two available units exists'; END IF;
   SELECT EXISTS (
-    SELECT 1
-    FROM pg_constraint c
-    JOIN pg_class t
-      ON t.oid = c.conrelid
-    JOIN pg_namespace n
-      ON n.oid = t.relnamespace
-    WHERE n.nspname = 'public'
-      AND t.relname = 'idempotency_keys'
-      AND c.contype = 'u'
-  )
-  INTO v_unique_exists;
-
-  IF NOT v_unique_exists THEN
-    RAISE EXCEPTION
-      'idempotency_keys debe tener una restricción UNIQUE.';
+    SELECT 1 FROM pg_index i
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_class tbl ON tbl.oid = i.indrelid
+    JOIN pg_namespace n ON n.oid = tbl.relnamespace
+    WHERE n.nspname = 'public' AND tbl.relname = 'idempotency_keys'
+      AND idx.relname = 'ux_idempotency_user_endpoint_key' AND i.indisunique
+  ) INTO v_index_exists;
+  IF NOT v_index_exists THEN RAISE EXCEPTION 'Unique idempotency index is missing'; END IF;
+  SELECT count(*) INTO v_orders_before FROM public.orders WHERE buyer_id = v_buyer;
+  v_items := jsonb_build_array(jsonb_build_object('product_id', v_product, 'quantity', 1));
+  SELECT * INTO v_first FROM public.create_pending_order_batch(v_buyer, v_items, NULL, v_key);
+  SELECT * INTO v_second FROM public.create_pending_order_batch(v_buyer, v_items, NULL, v_key);
+  IF v_first.order_id IS NULL OR v_second.order_id IS NULL
+     OR v_first.order_id IS DISTINCT FROM v_second.order_id THEN
+    RAISE EXCEPTION 'Same idempotency key did not return the original order';
   END IF;
-
+  SELECT count(*) INTO v_orders_after FROM public.orders WHERE buyer_id = v_buyer;
+  SELECT p.stock, i.available_quantity, i.reserved_quantity
+    INTO v_stock_after, v_available_after, v_reserved_after
+  FROM public.products p JOIN public.inventory i ON i.product_id = p.id WHERE p.id = v_product;
+  IF v_orders_after <> v_orders_before + 1 THEN RAISE EXCEPTION 'Expected exactly one new order'; END IF;
+  IF v_stock_after <> v_stock_before - 1
+     OR v_available_after <> v_available_before - 1
+     OR v_reserved_after <> v_reserved_before + 1 THEN
+    RAISE EXCEPTION 'Inventory was not changed exactly once';
+  END IF;
+  SELECT count(*) INTO v_idempotency_count
+  FROM public.idempotency_keys
+  WHERE user_id = v_buyer AND endpoint = '/api/checkout'
+    AND idempotency_key = v_key AND resource_id = v_first.order_id
+    AND status_code = 201 AND response_body ->> 'order_id' = v_first.order_id::text;
+  IF v_idempotency_count <> 1 THEN RAISE EXCEPTION 'Idempotency record/response does not match the created order'; END IF;
+  RAISE NOTICE 'CHECKOUT IDEMPOTENCY TEST PASSED; order_id=%', v_first.order_id;
 END;
-$$;
-
-
--- ------------------------------------------------------------
--- Actor
--- ------------------------------------------------------------
-
-DO $$
-DECLARE
-  v_user uuid := gen_random_uuid();
-  v_key text := 'integration-idempotency-' ||
-                replace(gen_random_uuid()::text, '-', '');
-BEGIN
-
-  INSERT INTO public.profiles (
-    id,
-    email,
-    full_name,
-    role,
-    is_active,
-    created_at,
-    updated_at
-  )
-  VALUES (
-    v_user,
-    v_user::text || '@test.invalid',
-    'Idempotency Test',
-    'customer',
-    true,
-    now(),
-    now()
-  );
-
-  PERFORM set_config(
-    'test.idempotency.user',
-    v_user::text,
-    true
-  );
-
-  PERFORM set_config(
-    'test.idempotency.key',
-    v_key,
-    true
-  );
-
-END;
-$$;
-
-
--- ============================================================
--- PRIMERA OPERACIÓN
--- ============================================================
-
-INSERT INTO public.idempotency_keys (
-  user_id,
-  idempotency_key,
-  request_hash,
-  response_status,
-  response_body,
-  created_at
-)
-VALUES (
-  current_setting('test.idempotency.user')::uuid,
-  current_setting('test.idempotency.key'),
-  encode(
-    digest(
-      'checkout-test',
-      'sha256'
-    ),
-    'hex'
-  ),
-  201,
-  '{"success":true,"order_id":"test-order"}'::jsonb,
-  now()
-);
-
-
--- ============================================================
--- SEGUNDA OPERACIÓN
--- ============================================================
---
--- Debe ser rechazada por UNIQUE.
--- ============================================================
-
-DO $$
-DECLARE
-  v_duplicate_rejected boolean := false;
-BEGIN
-
-  BEGIN
-
-    INSERT INTO public.idempotency_keys (
-      user_id,
-      idempotency_key,
-      request_hash,
-      response_status,
-      response_body,
-      created_at
-    )
-    VALUES (
-      current_setting('test.idempotency.user')::uuid,
-      current_setting('test.idempotency.key'),
-      encode(
-        digest(
-          'checkout-test',
-          'sha256'
-        ),
-        'hex'
-      ),
-      201,
-      '{"success":true}'::jsonb,
-      now()
-    );
-
-  EXCEPTION
-    WHEN unique_violation THEN
-      v_duplicate_rejected := true;
-  END;
-
-
-  PERFORM pg_temp.assert_true(
-    v_duplicate_rejected,
-    'La segunda operación con el mismo Idempotency-Key debe ser rechazada.'
-  );
-
-END;
-$$;
-
-
--- ============================================================
--- VERIFICAR UNA SOLA CLAVE
--- ============================================================
-
-SELECT pg_temp.assert_true(
-  (
-    SELECT COUNT(*)
-    FROM public.idempotency_keys
-    WHERE user_id =
-      current_setting('test.idempotency.user')::uuid
-      AND idempotency_key =
-      current_setting('test.idempotency.key')
-  ) = 1,
-  'Debe existir exactamente un registro de idempotencia.'
-);
-
-
--- ============================================================
--- VERIFICAR HASH
--- ============================================================
-
-SELECT pg_temp.assert_true(
-  EXISTS (
-    SELECT 1
-    FROM public.idempotency_keys
-    WHERE idempotency_key =
-      current_setting('test.idempotency.key')
-      AND request_hash =
-        encode(
-          digest(
-            'checkout-test',
-            'sha256'
-          ),
-          'hex'
-        )
-  ),
-  'Debe almacenarse el hash de la solicitud.'
-);
-
-
-RAISE NOTICE
-  'CHECKOUT IDEMPOTENCY TEST: PASSED';
-
-
+$test$;
 ROLLBACK;
-```
