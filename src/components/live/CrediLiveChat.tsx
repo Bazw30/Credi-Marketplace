@@ -80,6 +80,7 @@ export function CrediLiveChat({roomId,active=true}:{roomId:string;active?:boolea
     <div className="border-t border-[var(--border)] p-3">
       <div className="mb-2 flex items-center gap-1">{reactions.map(reaction=><button key={reaction} type="button" onClick={()=>void react(reaction)} aria-label={'Reaccionar '+reaction} className="grid size-8 place-items-center rounded-full hover:bg-[var(--surface-secondary)]">{reaction}</button>)}<span className="ml-auto flex items-center gap-1 text-[10px] text-[var(--muted)]"><Heart className="size-3"/> Reacciona al LIVE</span></div>
       <form onSubmit={send} className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={500} rows={1} placeholder="Escribe un comentario…" className="min-h-11 max-h-28 flex-1 resize-none rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/30"/><button type="submit" disabled={!draft.trim()||sending||!active} className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--primary)] text-white disabled:opacity-40" aria-label="Enviar comentario"><Send className="size-4"/></button></form>
+      {!active&&<p className="mt-2 px-1 text-[11px] leading-5 text-[var(--muted)]" role="status">El envío se habilitará cuando Cloudflare confirme la conexión LIVE y Credi actualice el estado de la sala.</p>}
     </div>
   </section>
 }
