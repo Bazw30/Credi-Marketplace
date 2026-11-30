@@ -31,7 +31,7 @@ function configureRoom(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 
-  const query: Record<string, any> = {};
+  type QueryChain = {\n    select: (...args: unknown[]) => QueryChain;\n    limit: (...args: unknown[]) => QueryChain;\n    eq: (...args: unknown[]) => QueryChain;\n    contains: (...args: unknown[]) => QueryChain;\n    maybeSingle: () => Promise<{ data: typeof room; error: null }>;\n  };\n  const query = {} as QueryChain;
   query.select = vi.fn(() => query);
   query.limit = vi.fn(() => query);
   query.eq = vi.fn(() => query);
@@ -62,7 +62,7 @@ function request() {
   });
 }
 
-function event(overrides: Record<string, any> = {}) {
+function event(overrides: Record<string, unknown> = {}) {
   return {
     id: "evt-001",
     event: "room_started",
