@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const liveKit = vi.hoisted(() => ({
@@ -66,19 +66,19 @@ describe("LiveKit transport connection-quality UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Probar cliente móvil web" }));
     await waitFor(() => expect(screen.getByText(/Estado: Móvil WebRTC · publicando/)).toBeInTheDocument());
 
-    liveKit.handlers.connectionQualityChanged("poor", { identity: "credi-host-test" });
-    expect(screen.getByText(/Estado: Red débil/)).toBeInTheDocument();
+    act(() => liveKit.handlers.connectionQualityChanged("poor", { identity: "credi-host-test" }));
+    expect(screen.getByText(/Red débil · adaptando la calidad/)).toBeInTheDocument();
     expect(screen.getByText(/Calidad de red: Débil/)).toBeInTheDocument();
 
-    liveKit.handlers.connectionQualityChanged("lost", { identity: "credi-host-test" });
-    expect(screen.getByText(/Estado: Conexión perdida/)).toBeInTheDocument();
+    act(() => liveKit.handlers.connectionQualityChanged("lost", { identity: "credi-host-test" }));
+    expect(screen.getByText(/Conexión perdida · intentando recuperar/)).toBeInTheDocument();
     expect(screen.getByText(/Calidad de red: Perdida/)).toBeInTheDocument();
 
-    liveKit.handlers.reconnecting();
-    expect(screen.getByText(/Estado: Recuperando conexión e ICE/)).toBeInTheDocument();
+    act(() => liveKit.handlers.reconnecting());
+    expect(screen.getByText(/Recuperando conexión e ICE/)).toBeInTheDocument();
 
-    liveKit.handlers.reconnected();
-    expect(screen.getByText(/Estado: Conexión WebRTC recuperada/)).toBeInTheDocument();
+    act(() => liveKit.handlers.reconnected());
+    expect(screen.getByText(/Conexión WebRTC recuperada/)).toBeInTheDocument();
   });
 
   it("ignores quality events emitted by another participant", async () => {
