@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createClient, createBearerClient } from '@/lib/supabase/server'
 import { distributedRateLimit } from '@/lib/security/rate-limit'
 import { getRequestIp } from '@/lib/security/auth'
 import { isSameOrigin } from '@/lib/security/csrf'
@@ -33,7 +32,7 @@ const errorResponse = (message:string,status:number,code:string) =>
 async function resolveLiveRequestAuth(request: Request) {
   const authorization = request.headers.get('authorization')
   const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || null
-  const supabase = bearer ? createAdminClient() : await createClient()
+  const supabase = bearer ? createBearerClient(bearer) : await createClient()
   const { data: { user }, error } = bearer
     ? await supabase.auth.getUser(bearer)
     : await supabase.auth.getUser()
