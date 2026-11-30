@@ -240,7 +240,21 @@ export async function POST(request: NextRequest, context: Context) {
       return NextResponse.json({ asset });
     } catch (error) {
       const code = error instanceof Error ? error.message : 'DEPTH_PROCESSING_FAILED';
-      return fail('No se pudo generar el mapa de profundidad. Comprueba el servicio y vuelve a intentarlo.', code === 'IMAGE_TOO_LARGE' ? 413 : code === 'DEPTH_PROVIDER_NOT_CONFIGURED' ? 503 : 502, code);
+      const errorMessage = code === 'DEPTH_PROVIDER_NOT_CONFIGURED'
+        ? 'El estimador de profundidad aún no está configurado en este entorno.'
+        : 'No se pudo generar el mapa de profundidad. Puedes reintentarlo desde la ficha del producto.';
+      await supabase.from('product_spatial_assets').insert({
+        product_id: id,
+        owner_id: auth.user.id,
+        asset_type: 'depth',
+        source_type: 'photo',
+        status: 'failed',
+        progress: 0,
+        provider: 'depth-anything-v2',
+        source_media: [body.imageUrl],
+        error_message: errorMessage,
+      });
+      return fail(errorMessage, code === 'IMAGE_TOO_LARGE' ? 413 : code === 'DEPTH_PROVIDER_NOT_CONFIGURED' ? 503 : 502, code);
     }
   }
 
@@ -255,7 +269,7 @@ export async function POST(request: NextRequest, context: Context) {
   const endpoint = images.length === 1 ? 'image-to-3d' : 'multi-image-to-3d';
   const payload = images.length === 1
     ? { image_url: images[0], ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] }
-    : { image_urls: images, ai_model: 'latest', geometry_resolution: 'standard', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
+    : { image_urls: images, ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
 
   try {
     const created = await meshy('/openapi/v1/' + endpoint, {
@@ -273,8 +287,25 @@ export async function POST(request: NextRequest, context: Context) {
     return NextResponse.json({ asset, taskId }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const code = error instanceof Error ? error.message : 'MODEL_GENERATION_FAILED';
-    if (code === 'MESHY_NOT_CONFIGURED') return fail('Falta configurar MESHY_API_KEY en el entorno Preview.', 503, code);
     const status = (error as Error & { status?: number }).status;
-    return fail('El proveedor 3D no pudo iniciar la tarea. Revisa credenciales, créditos disponibles y límites del proveedor.', status === 401 || status === 402 || status === 429 ? 503 : 502, code);
+    const errorMessage = code === 'MESHY_NOT_CONFIGURED'
+      ? 'La generación automática 3D aún no está configurada en este entorno.'
+      : status === 402
+        ? 'El proveedor 3D no tiene créditos disponibles para iniciar la generación.'
+        : status === 429
+          ? 'El proveedor 3D alcanzó su límite temporal. Puedes reintentar más tarde.'
+          : 'El proveedor 3D no pudo iniciar la tarea. Comprueba la configuración e inténtalo de nuevo.';
+    await supabase.from('product_spatial_assets').insert({
+      product_id: id,
+      owner_id: auth.user.id,
+      asset_type: 'model',
+      source_type: sourceType,
+      status: 'failed',
+      progress: 0,
+      provider: 'meshy',
+      source_media: images.map((image) => image.startsWith('data:') ? { kind: 'video-frame' } : image),
+      error_message: errorMessage,
+    });
+    return fail(errorMessage, code === 'MESHY_NOT_CONFIGURED' || status === 401 || status === 402 || status === 429 ? 503 : 502, code);
   }
 }
