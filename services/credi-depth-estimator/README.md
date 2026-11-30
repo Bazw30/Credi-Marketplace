@@ -13,7 +13,7 @@ Servicio auxiliar autenticado para producir mapas monoculares de profundidad des
 - `DEPTH_MODEL_ID`: opcional; por defecto `depth-anything/Depth-Anything-V2-Small-hf`.
 
 ## Despliegue
-Construye esta carpeta con su Dockerfile en un servicio privado compatible con contenedores y GPU/CPU. Expón HTTPS en `/depth`, mantén el modelo cacheado en disco y asigna memoria suficiente para PyTorch y los pesos. La primera inferencia puede tardar por la descarga del modelo.
+Construye esta carpeta con su Dockerfile en un servicio privado compatible con contenedores y GPU/CPU. El proceso descarga y calienta el modelo durante el arranque; `/health` solo responde cuando la carga del estimador terminó. Expón HTTPS en `/depth`, mantén los pesos cacheados en disco y asigna memoria suficiente para PyTorch.
 
 Configura únicamente en Vercel Preview:
 - `CREDI_DEPTH_PROVIDER_URL=https://tu-host-privado.example/depth`
