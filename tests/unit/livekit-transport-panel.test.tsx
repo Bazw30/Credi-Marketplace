@@ -29,7 +29,7 @@ vi.mock("livekit-client", () => ({
     Reconnected: "reconnected",
     Disconnected: "disconnected",
   },
-  Room: vi.fn(() => liveKit.room),
+  Room: vi.fn(function RoomMock() { return liveKit.room; }),
   Track: {
     Kind: { Video: "video", Audio: "audio" },
     Source: { Camera: "camera", Microphone: "microphone" },
