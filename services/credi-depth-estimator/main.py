@@ -25,9 +25,15 @@ def get_estimator():
     return pipeline("depth-estimation", model=MODEL_ID, device=device)
 
 
+@app.on_event("startup")
+def warm_depth_model():
+    # Download and initialize weights before accepting inference traffic.
+    get_estimator()
+
+
 @app.get("/health")
 def health():
-    return {"ok": True, "model": MODEL_ID}
+    return {"ok": True, "model": MODEL_ID, "ready": True}
 
 
 @app.post("/depth")
