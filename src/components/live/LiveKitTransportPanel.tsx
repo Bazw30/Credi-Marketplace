@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { createLocalTracks, Room, RoomEvent, Track, VideoPresets } from 'livekit-client'
+import { ConnectionQuality, createLocalTracks, Room, RoomEvent, Track, VideoPresets } from 'livekit-client'
 
 type PublisherMode = 'mobile' | 'desktop'
 type WhipCredentials = { url: string; streamKey: string; ingressId: string }
@@ -10,6 +10,7 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
   const [busy, setBusy] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publisherStatus, setPublisherStatus] = useState('Sin conexión')
+  const [publisherQuality, setPublisherQuality] = useState('Sin medir')
   const [message, setMessage] = useState('')
   const [whip, setWhip] = useState<WhipCredentials | null>(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -51,6 +52,24 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
           simulcast: true,
           videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
         },
+      })
+      room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+        if (participant.identity !== room.localParticipant.identity) return
+        const qualityLabel = {
+          [ConnectionQuality.Excellent]: 'Excelente',
+          [ConnectionQuality.Good]: 'Buena',
+          [ConnectionQuality.Poor]: 'Débil',
+          [ConnectionQuality.Lost]: 'Perdida',
+          [ConnectionQuality.Unknown]: 'Sin medir',
+        }[quality] ?? 'Sin medir'
+        setPublisherQuality(qualityLabel)
+        if (quality === ConnectionQuality.Lost) {
+          setPublisherStatus('Conexión perdida · intentando recuperar…')
+        } else if (quality === ConnectionQuality.Poor) {
+          setPublisherStatus('Red débil · adaptando la calidad…')
+        } else if (quality === ConnectionQuality.Good || quality === ConnectionQuality.Excellent) {
+          setPublisherStatus('WebRTC conectado')
+        }
       })
       room.on(RoomEvent.Reconnecting, () => setPublisherStatus('Recuperando conexión e ICE…'))
       room.on(RoomEvent.Reconnected, () => setPublisherStatus('Conexión WebRTC recuperada'))
@@ -116,6 +135,7 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
       tracksRef.current = []
       setPublishing(false)
       setPublisherStatus('Desconectado')
+      setPublisherQuality('Sin medir')
       setMessage('Publicador desconectado. La sesión LIVE finalizará cuando el host cierre la sala.')
     } finally {
       setBusy(false)
@@ -186,6 +206,7 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-lg bg-[var(--surface-secondary)] px-3 py-2 font-bold">Estado: {publisherStatus}</span>
+        <span className="rounded-lg bg-[var(--surface-secondary)] px-3 py-2 font-bold">Calidad de red: {publisherQuality}</span>
         {publishing && <button type="button" disabled={busy} onClick={() => void stopPublisher()} className="rounded-lg bg-rose-600 px-3 py-2 font-black text-white disabled:opacity-50">Detener publicador</button>}
       </div>
 
