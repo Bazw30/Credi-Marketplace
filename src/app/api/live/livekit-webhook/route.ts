@@ -19,25 +19,21 @@ export async function POST(request: Request) {
   const roomName = event.room?.name;
   const ingressId = event.ingressInfo?.ingressId;
   const participantIdentity = event.participant?.identity;
-  let roomId = roomName?.startsWith("credi-live-") ? roomName.slice("credi-live-".length) : null;
+  const roomId = roomName?.startsWith("credi-live-") ? roomName.slice("credi-live-".length) : null;
 
   const supabase = createAdminClient();
-  let query = supabase
+  const roomQuery = supabase
     .from("chat_live_rooms")
     .select("id,status,started_at,metadata")
     .limit(1);
 
-  if (roomId) {
-    query = query.eq("id", roomId);
-  } else if (ingressId) {
-    query = query.contains("metadata", { livekit_ingress_id: ingressId });
-  } else {
-    return ignored();
-  }
+  const { data: room, error: readError } = roomId
+    ? await roomQuery.eq("id", roomId).maybeSingle()
+    : ingressId
+      ? await roomQuery.contains("metadata", { livekit_ingress_id: ingressId }).maybeSingle()
+      : { data: null, error: null };
 
-  const { data: rooms, error: readError } = await query;
   if (readError) return NextResponse.json({ success: false, error: "No fue posible localizar la sala." }, { status: 500 });
-  const room = rooms?.[0];
   if (!room) return ignored();
 
   const metadata = room.metadata && typeof room.metadata === "object"
