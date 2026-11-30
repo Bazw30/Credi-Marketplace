@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { distributedRateLimit } from '@/lib/security/rate-limit'
 import { getRequestIp } from '@/lib/security/auth'
 import { isSameOrigin } from '@/lib/security/csrf'
@@ -28,9 +29,18 @@ const patchSchema = z.object({
 const errorResponse = (message:string,status:number,code:string) =>
   NextResponse.json({ success:false,error:message,code }, { status, headers:{'Cache-Control':'no-store'} })
 
-export async function GET() {
-  const supabase = await createClient()
-  const { data:{user}, error:authError } = await supabase.auth.getUser()
+async function resolveLiveRequestAuth(request: Request) {
+  const authorization = request.headers.get('authorization')
+  const bearer = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() || null
+  const supabase = bearer ? createAdminClient() : await createClient()
+  const { data: { user }, error } = bearer
+    ? await supabase.auth.getUser(bearer)
+    : await supabase.auth.getUser()
+  return { supabase, user, error, nativeBearer: bearer }
+}
+
+export async function GET(request: Request) {
+  const { supabase, user, error:authError } = await resolveLiveRequestAuth(request)
   if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
   if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
   const access = await requireApiAccountAccess(supabase, user.id)
@@ -50,9 +60,8 @@ export async function GET() {
 export async function POST(request:Request) {
   const requestId=crypto.randomUUID()
   try {
-    if(!isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
-    const supabase=await createClient()
-    const {data:{user},error:authError}=await supabase.auth.getUser()
+    const { supabase, user, error:authError, nativeBearer } = await resolveLiveRequestAuth(request)
+    if(!nativeBearer && !isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
     if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
     if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
     const access = await requireApiAccountAccess(supabase, user.id)
@@ -87,9 +96,8 @@ export async function POST(request:Request) {
 }
 
 export async function PATCH(request:Request) {
-  if(!isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
-  const supabase=await createClient()
-  const {data:{user},error:authError}=await supabase.auth.getUser()
+  const { supabase, user, error:authError, nativeBearer } = await resolveLiveRequestAuth(request)
+  if(!nativeBearer && !isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
   if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
   if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
   const access = await requireApiAccountAccess(supabase, user.id)
