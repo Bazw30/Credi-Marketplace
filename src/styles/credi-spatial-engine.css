@@ -97,10 +97,10 @@
 }
 
 @media (pointer: coarse) {
-  [data-credi-spatial="true"] {
+  [data-credi-spatial="true"][data-credi-spatial-active="true"] {
     transform: perspective(1100px) rotateX(var(--credi-device-tilt-x)) rotateY(var(--credi-device-tilt-y));
   }
-  [data-credi-spatial="true"] > * {
+  [data-credi-spatial="true"][data-credi-spatial-active="true"] > * {
     transform: translate3d(var(--credi-device-depth-x), var(--credi-device-depth-y), 0);
   }
 }
