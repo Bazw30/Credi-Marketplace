@@ -137,10 +137,15 @@ Deno.serve(async (request) => {
   const safeName = fileName.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/-+/g, '-').slice(-120)
   const path = `${userData.user.id}/${crypto.randomUUID()}-${safeName}`
   const publicBucket = !isPrivateChat
+  // Keep the bucket's server-side depth-map MIME type even though this signed uploader
+  // accepts only GLB under the spatial-model context.
+  const bucketAllowedTypes = isSpatialModel
+    ? ['model/gltf-binary', 'application/octet-stream', 'image/png']
+    : [...allowedForContext]
 
   const { data: bucketData, error: bucketError } = await supabase.storage.getBucket(bucket)
   if (bucketError && /not found|does not exist/i.test(bucketError.message)) {
-    const { error: createError } = await supabase.storage.createBucket(bucket, { public: publicBucket, fileSizeLimit: bucketLimit, allowedMimeTypes: [...allowedForContext] })
+    const { error: createError } = await supabase.storage.createBucket(bucket, { public: publicBucket, fileSizeLimit: bucketLimit, allowedMimeTypes: bucketAllowedTypes })
     if (createError && !/already exists/i.test(createError.message)) return response({ error: 'BUCKET_ERROR' }, 500, origin)
   } else if (!bucketError && bucketData) {
     const { error: updateError } = await supabase.storage.updateBucket(bucket, { public: publicBucket, fileSizeLimit: bucketLimit, allowedMimeTypes: [...allowedForContext] })
