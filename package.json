@@ -45,7 +45,10 @@
     "zod": "4.6.7",
     "openai": "7.23.0",
     "@vercel/analytics": "2.0.1",
-    "@vercel/speed-insights": "2.0.0"
+    "@vercel/speed-insights": "2.0.0",
+    "@livekit/protocol": "1.54.1",
+    "livekit-client": "2.25.0",
+    "livekit-server-sdk": "2.20.1"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "16.4.3",
