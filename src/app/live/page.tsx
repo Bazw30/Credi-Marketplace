@@ -252,7 +252,7 @@ export default function LivePage(){
                 <div className="pointer-events-none relative z-10 max-w-md rounded-2xl border border-white/10 bg-slate-950/65 px-5 py-4 shadow-lg backdrop-blur-sm">
                   <Video className="mx-auto size-9 text-cyan-300"/>
                   <p className="mt-2 font-black">{mediaReady?'Preflight listo':'Transporte LIVE de producción'}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-300">{mediaReady?'Cámara y micrófono verificados.':'Provisiona Cloudflare Stream para obtener RTMPS y SRT, comprobar la conexión y sincronizar automáticamente la grabación de cada sesión.'}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-300">{mediaReady?'Cámara y micrófono disponibles para previsualización local.':'Provisiona Cloudflare Stream para obtener RTMPS y SRT, comprobar la conexión y sincronizar automáticamente la grabación de cada sesión.'}</p>
                 </div>
               </div>}
           </div>
