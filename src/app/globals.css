@@ -1315,10 +1315,11 @@ body {
   isolation: isolate;
 }
 
+/* Keep the page canvas transparent so intentional hero/media surfaces and
+   the low-opacity ambient layer remain visible behind readable content. */
 .app-content-layer,
-.app-readable-surface,
-.app-readable-surface > main:not(.credi-business-chat) {
-  background: var(--background) !important;
+.app-readable-surface {
+  background: transparent !important;
   color: var(--foreground) !important;
 }
 
@@ -1410,4 +1411,51 @@ body {
 @media (max-width: 700px) { .credi-ambient { opacity: calc(var(--ambient-opacity, .085) * .7); } }
 @media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
   .credi-ambient { display: none; }
+}
+
+
+/* Adapt the legacy navigation palette to both global themes without
+   rewriting its route structure or changing page-specific content. */
+.credi-glass-nav {
+  color: var(--foreground);
+}
+.credi-glass-nav .text-slate-950,
+.credi-glass-nav .text-slate-900,
+.credi-glass-nav .text-slate-800,
+.credi-glass-nav .text-slate-700,
+.credi-glass-nav .text-slate-600 {
+  color: var(--foreground) !important;
+}
+.credi-glass-nav .text-slate-500,
+.credi-glass-nav .text-slate-400 {
+  color: var(--muted) !important;
+}
+.credi-glass-nav .text-blue-700,
+.credi-glass-nav .text-blue-800,
+.credi-glass-nav .text-blue-600 {
+  color: var(--primary) !important;
+}
+.credi-glass-nav .bg-white,
+.credi-glass-nav [class*="bg-white/"] {
+  background-color: var(--surface) !important;
+}
+.credi-glass-nav .bg-slate-100,
+.credi-glass-nav .hover\\:bg-slate-100:hover,
+.credi-glass-nav .hover\\:bg-slate-50:hover {
+  background-color: var(--surface-secondary) !important;
+}
+.credi-glass-nav .border-slate-200,
+.credi-glass-nav .border-slate-100 {
+  border-color: var(--border) !important;
+}
+.credi-glass-nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface)) !important;
+  color: var(--primary) !important;
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--border));
+}
+.credi-glass-nav #credi-solutions-menu,
+.credi-glass-nav #credi-mobile-menu {
+  background: var(--surface) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
 }
