@@ -28,7 +28,7 @@ export default function HomePage() {
           <div className="credi-home-copy">
             <p className="credi-home-eyebrow"><Users aria-hidden="true" /> Una comunidad para descubrir, conversar, publicar, vender y crecer.</p>
             <h1>Descubre. Conecta.<span>Haz comercio.</span></h1>
-            <p className="credi-home-lead">Un mercado conectado con personas, tiendas y empresas. Encuentra productos, presenta tus ofertas y continúa cada oportunidad desde el mismo ecosistema.</p>
+            <p className="credi-home-lead">Tu muro social y tu comercio viven en la misma experiencia. Un mercado conectado con personas, tiendas y empresas. Encuentra productos, presenta tus ofertas y continúa cada oportunidad desde el mismo ecosistema.</p>
             <div className="credi-home-actions">
               <Link href="/marketplace#catalogo" className="credi-home-button credi-home-button-primary"><ShoppingBag aria-hidden="true" /> Explorar catálogos <ArrowRight aria-hidden="true" /></Link>
               <Link href="/products/create" className="credi-home-button credi-home-button-secondary"><Store aria-hidden="true" /> Ofrecer un producto</Link>
@@ -125,7 +125,7 @@ export default function HomePage() {
         <div className="credi-home-section-heading">
           <span className="credi-home-overline">Un portal</span>
           <h2>Todo lo que necesitas, a un acceso de distancia.</h2>
-          <p>Comunidad, comercio, comunicación y herramientas empresariales dentro de una sola experiencia. Entra directamente al área que necesitas y conserva el contexto de tu cuenta.</p>
+          <p>La navegación es común para toda la plataforma. Comunidad, comercio, comunicación y herramientas empresariales dentro de una sola experiencia. Entra directamente al área que necesitas y conserva el contexto de tu cuenta.</p>
         </div>
         <div className="credi-home-card-grid credi-home-four">
           <Link href="/social" className="credi-home-shortcut"><Users aria-hidden="true" /><strong>Comunidad</strong><span>Publicaciones y conversaciones</span></Link>
