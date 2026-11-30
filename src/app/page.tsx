@@ -41,8 +41,8 @@ export default function HomePage() {
           </div>
           <div className="credi-home-visual">
             <Image
-              src="/visuals/credi-social-network.svg"
-              alt="Ilustración del ecosistema Credi que conecta comunidad, publicaciones, productos y comercio."
+              src="/visuals/credi-ecosystem-orbit.svg"
+              alt="Ilustración animada del ecosistema Credi que conecta comunidad, B2C, B2B, directorio y Credi LIVE."
               fill
               priority
               sizes="(max-width: 900px) 100vw, 48vw"
