@@ -25,6 +25,7 @@ export default function DepthParallaxViewer({ imageUrl, depthMapUrl, title }: De
     let material: any;
     let colorTexture: any;
     let depthTexture: any;
+    let planeGeometry: any;
     let frame = 0;
     let visible = false;
     let disposed = false;
@@ -92,7 +93,8 @@ export default function DepthParallaxViewer({ imageUrl, depthMapUrl, title }: De
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position, 1.0); }',
         fragmentShader: 'uniform sampler2D uColor; uniform sampler2D uDepth; uniform vec2 uOffset; uniform float uStrength; varying vec2 vUv; void main(){ float depth = texture2D(uDepth, vUv).r; vec2 parallaxUv = vUv + (depth - 0.5) * uOffset * uStrength; parallaxUv = clamp(parallaxUv, vec2(0.001), vec2(0.999)); gl_FragColor = texture2D(uColor, parallaxUv); }',
       });
-      scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+      planeGeometry = new THREE.PlaneGeometry(2, 2);
+      scene.add(new THREE.Mesh(planeGeometry, material));
       resize();
       if (visible && !frame) renderFrame();
     };
@@ -158,6 +160,7 @@ export default function DepthParallaxViewer({ imageUrl, depthMapUrl, title }: De
       colorTexture?.dispose?.();
       depthTexture?.dispose?.();
       material?.dispose?.();
+      planeGeometry?.dispose?.();
       renderer?.dispose?.();
       renderer?.forceContextLoss?.();
     };
