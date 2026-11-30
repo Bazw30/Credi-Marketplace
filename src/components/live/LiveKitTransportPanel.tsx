@@ -161,7 +161,7 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
           <h3 className="mt-1 text-lg font-black">Tres entradas, una sola sala LIVE</h3>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">El transporte se provisiona en el backend autenticado. Ninguna clave de API de LiveKit llega al navegador ni se guarda en Supabase.</p>
         </div>
-        <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 text-[10px] font-black text-emerald-700">LiveKit configurado</span>
+        <span className="rounded-full bg-[var(--surface-secondary)] px-3 py-1.5 text-[10px] font-black text-[var(--muted)]">Control LiveKit desde backend</span>
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
