@@ -26,6 +26,8 @@ test.describe("Credi unified portal", () => {
     await expect.poll(async () => homeTitle.evaluate((element) => getComputedStyle(element).color)).toBe("rgb(255, 255, 255)");
     await expect(page.getByText("Una comunidad para descubrir, conversar, publicar, vender y crecer.", { exact: false })).toBeVisible();
     await expect(page.getByText(/Un mercado conectado con personas, tiendas y empresas/)).toBeVisible();
+    await expect(page.getByText(/Tu muro social y tu comercio viven en la misma experiencia/)).toBeVisible();
+    await expect(page.getByText(/La navegación es común para toda la plataforma/)).toBeVisible();
     await expect(page.getByRole("link", { name: /Explorar catálogos/ })).toHaveAttribute("href", "/marketplace#catalogo");
     await expect(page.getByRole("link", { name: /Ofrecer un producto/ })).toHaveAttribute("href", "/products/create");
     await expect(page.getByRole("heading", { name: /Personas, negocios y oportunidades conectados/ })).toBeVisible();
