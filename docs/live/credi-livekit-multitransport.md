@@ -40,7 +40,17 @@ La desconexión temporal del publicador WebRTC no finaliza por sí sola la sala;
 
 ## OBS
 
-Elegir WHIP como servicio de salida y copiar el servidor y la clave temporal que muestra Credi. Activar Dynamic Bitrate en OBS únicamente cuando la versión instalada lo admita para WHIP; el ajuste es del codificador OBS y no una propiedad que Credi pueda forzar desde Ingress. Credi ofrece una acción autenticada para eliminar el Ingress anterior y rotar la clave si se expone.
+En OBS:
+
+1. Abrir **Settings → Stream**.
+2. Seleccionar **Service: WHIP**.
+3. Pegar el servidor WHIP de Credi en **Server** y la clave temporal en **Bearer Token**.
+4. En **Settings → Advanced → Network**, activar **Dynamically change bitrate to manage congestion (Beta)** si está disponible en la versión instalada.
+5. Iniciar la emisión y comprobar que el Ingress quede en estado publishing.
+
+OBS documenta el ajuste de bitrate dinámico como una medida que baja el bitrate cuando la conexión de subida no puede sostenerlo; no sustituye una conexión estable. En esta arquitectura Credi habilita `enableTranscoding: true` en LiveKit Ingress, por lo que LiveKit genera las capas simulcast para espectadores. Se mantiene la entrada WHIP simple y se evita depender de una función de multitrack simulcast de OBS para producir esas capas. Credi no puede activar el ajuste interno de OBS desde la aplicación.
+
+Credi ofrece una acción autenticada para eliminar el Ingress anterior y rotar la clave si se expone.
 
 ## Seguridad y límites
 
