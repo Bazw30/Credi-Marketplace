@@ -80,13 +80,14 @@ export async function POST(request: Request) {
         roomName,
         roomTitle: room.title,
         ownerId: auth.user.id,
+        existingIngressId: typeof metadata.livekit_ingress_id === "string" ? metadata.livekit_ingress_id : undefined,
       }, { rotate: mode === "obs-rotate" });
 
       const nextMetadata = {
         ...metadata,
         livekit_room_name: roomName,
         livekit_ingress_id: ingress.ingressId,
-        livekit_ingress_identity: `credi-obs-${room.id}`,
+        livekit_ingress_identity: ingress.participantIdentity,
         livekit_transport: "obs-whip",
         livekit_transport_updated_at: new Date().toISOString(),
       };
