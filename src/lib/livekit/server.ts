@@ -160,7 +160,11 @@ export async function endLiveKitSession(input: {
   const ingressClient = new IngressClient(apiHost, apiKey, apiSecret);
 
   // DeleteRoom forcibly disconnects every participant, including viewers.
-  await roomService.deleteRoom(input.roomName);
+  // A scheduled room may not have been created by LiveKit yet.
+  const activeRooms = await roomService.listRooms([input.roomName]);
+  if (activeRooms.some((room) => room.name === input.roomName)) {
+    await roomService.deleteRoom(input.roomName);
+  }
 
   // Deleting the ingress invalidates the OBS WHIP endpoint for future sends.
   if (input.ingressId) {
