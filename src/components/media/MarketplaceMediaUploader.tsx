@@ -17,7 +17,7 @@ interface MarketplaceMediaUploaderProps {
 export default function MarketplaceMediaUploader({
   kind,
   multiple = true,
-  maxFiles = kind === 'video' ? 1 : 8,
+  maxFiles = kind === 'video' || kind === 'model' ? 1 : 8,
   value = [],
   onChange,
 }: MarketplaceMediaUploaderProps) {
