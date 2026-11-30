@@ -1440,8 +1440,8 @@ body {
   background-color: var(--surface) !important;
 }
 .credi-glass-nav .bg-slate-100,
-.credi-glass-nav .hover\\:bg-slate-100:hover,
-.credi-glass-nav .hover\\:bg-slate-50:hover {
+.credi-glass-nav [class*="hover:bg-slate-100"]:hover,
+.credi-glass-nav [class*="hover:bg-slate-50"]:hover {
   background-color: var(--surface-secondary) !important;
 }
 .credi-glass-nav .border-slate-200,
