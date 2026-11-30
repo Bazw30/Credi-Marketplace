@@ -17,12 +17,24 @@ test.describe("Credi unified portal", () => {
       await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
     }
 
-    const homeTitle = page.getByRole("heading", { name: /Personas, contenido y oportunidades/i });
+    const homeTitle = page.getByRole("heading", { name: /Descubre\\. Conecta\\.\\s*Haz comercio\\./i });
     await expect(homeTitle).toBeVisible();
     await expect.poll(async () => homeTitle.evaluate((element) => getComputedStyle(element).color)).toBe("rgb(255, 255, 255)");
-    const footerTitle = page.getByRole("heading", { name: "Confianza, comercio y conexión" });
-    await expect(footerTitle).toBeVisible();
-    await expect.poll(async () => footerTitle.evaluate((element) => getComputedStyle(element).color)).toBe("rgb(255, 255, 255)");
+    await expect(page.getByText("Una comunidad para descubrir, conversar, publicar, vender y crecer.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/Un mercado conectado con personas, tiendas y empresas/)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Explorar catálogos/ })).toHaveAttribute("href", "/marketplace#catalogo");
+    await expect(page.getByRole("link", { name: /Ofrecer un producto/ })).toHaveAttribute("href", "/products/create");
+    await expect(page.getByRole("heading", { name: /Personas, negocios y oportunidades conectados/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Conecta por PIN Credi o número internacional/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Studio LIVE pensado para vender, conversar y medir/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Todo lo que necesitas, a un acceso de distancia/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Mercado B2B y Mayoristas/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Activar modo claro" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(homeTitle).toBeVisible();
+    const lightSectionTitle = page.getByRole("heading", { name: /Personas, negocios y oportunidades conectados/ });
+    await expect.poll(async () => lightSectionTitle.evaluate((element) => getComputedStyle(element).color)).toBe("rgb(28, 30, 33)");
 
     await page.goto("/social");
     const wallTitle = page.getByRole("heading", { name: /Tu comunidad\. Tus ideas\. Nuevas oportunidades\./i });
