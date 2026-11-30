@@ -254,8 +254,8 @@ export async function POST(request: NextRequest, context: Context) {
 
   const endpoint = images.length === 1 ? 'image-to-3d' : 'multi-image-to-3d';
   const payload = images.length === 1
-    ? { image_url: images[0], ai_model: 'meshy-7.1', should_texture: true, enable_pbr: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] }
-    : { image_urls: images, ai_model: 'meshy-7.1', geometry_resolution: 'standard', should_texture: true, enable_pbr: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
+    ? { image_url: images[0], ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] }
+    : { image_urls: images, ai_model: 'latest', geometry_resolution: 'standard', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
 
   try {
     const created = await meshy('/openapi/v1/' + endpoint, {
