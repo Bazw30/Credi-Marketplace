@@ -30,6 +30,7 @@ const PUBLIC_PREFIXES = [
   "/terms",
   "/api/billing/webhook",
   "/api/live/cloudflare-webhook",
+  "/api/live/livekit-webhook",
 ] as const;
 
 const SETUP_PREFIXES = [
