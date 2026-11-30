@@ -24,15 +24,17 @@ Registrar en LiveKit Cloud el destino:
 
 `https://credi-marketplace-afiliados.vercel.app/api/live/livekit-webhook`
 
-Suscribir al menos los eventos `ingress_started`, `ingress_ended`, `track_published` y `room_finished`. El endpoint verifica el JWT/firma y el hash del cuerpo mediante `WebhookReceiver`, luego actualiza la sala con un cliente Supabase administrativo. No se acepta el estado LIVE desde el navegador.
+Suscribir al menos los eventos `ingress_started`, `ingress_ended`, `track_published`, `participant_left`, `participant_connection_aborted` y `room_finished`. El endpoint verifica el JWT/firma y el hash del cuerpo mediante `WebhookReceiver`, luego actualiza la sala con un cliente Supabase administrativo. No se acepta el estado LIVE desde el navegador.
 
 ## Estado de la sala
 
 - Nueva sesión: `scheduled` / esperando fuente.
 - OBS: `ingress_started` válido para el Ingress asociado activa LIVE.
 - Móvil o PC: `track_published` del identity de host asociado activa LIVE.
-- OBS: `ingress_ended` del Ingress asociado finaliza la sesión.
-- `room_finished` finaliza la sesión LiveKit correspondiente.
+- OBS: `ingress_ended` del Ingress asociado cambia el estado a `awaiting-source` para permitir una reconexión; no se considera por sí solo un cierre definitivo.
+- `participant_left` o `participant_connection_aborted` del anfitrión también deja la sala recuperable.
+- `room_finished` finaliza definitivamente la sesión LiveKit correspondiente.
+- La acción Finalizar/Cancelar de Credi elimina la sala LiveKit, desconecta participantes y elimina el Ingress WHIP asociado; el webhook descarta eventos tardíos si la sala ya está finalizada.
 
 La desconexión temporal del publicador WebRTC no finaliza por sí sola la sala; evita falsos cierres durante la recuperación ICE.
 
@@ -43,7 +45,8 @@ Elegir WHIP como servicio de salida y copiar el servidor y la clave temporal que
 ## Seguridad y límites
 
 - Los tokens WebRTC se generan en el servidor, ligados a una sala e identidad y con caducidad.
-- El endpoint de transporte exige sesión autenticada, controles de cuenta, validación same-origin y rate limit.
+- El endpoint de transporte y las rutas de sala exigen sesión Supabase autenticada y controles de cuenta. El navegador usa cookies HttpOnly + same-origin; clientes iOS/Android/Electron pueden usar `Authorization: Bearer <Supabase access token>` validado en el servidor.
+- Las solicitudes de transporte aplican rate limit. Los tokens LiveKit se limitan a la sala y a los permisos necesarios.
 - Los datos de acceso WHIP se recuperan/provisionan desde el backend y no se guardan en Supabase.
 - El endpoint antiguo `/api/live/stream` queda retirado (410); el webhook Cloudflare legado permanece separado para conservar compatibilidad de sesiones históricas/replays existentes.
 - La creación de salas marca `record_replay: false` mientras no exista destino de grabación LiveKit Egress configurado. No se debe prometer replay de sesiones nuevas. El pipeline de grabación/reproducción requiere credenciales privadas de almacenamiento, configuración Egress, webhooks de finalización y pruebas de reproducción antes de activarse.
@@ -53,3 +56,19 @@ Elegir WHIP como servicio de salida y copiar el servidor y la clave temporal que
 El endpoint de token ya está separado del cliente web para permitir clientes LiveKit nativos. La aplicación iOS/Android y el binario Electron requieren proyectos/targets propios y pruebas en dispositivos/entornos reales; su ausencia no se presenta como entrega completada. El panel web de esta rama es una implementación verificable del mismo contrato backend.
 
 La grabación Egress permanece desactivada en salas nuevas hasta disponer de un destino de almacenamiento y completar su ciclo de vida. Los LIVE ya históricos de Cloudflare conservan su webhook separado; no se eliminan sus metadatos ni sus replays históricos.
+
+## Contrato para clientes nativos
+
+Los clientes nativos usan su sesión Supabase existente, nunca las claves maestras LiveKit:
+
+```http
+POST /api/live/transport
+Authorization: Bearer <SUPABASE_ACCESS_TOKEN>
+Content-Type: application/json
+
+{"roomId":"<UUID_DE_LA_SALA>","mode":"mobile"}
+```
+
+Para PC/Electron se usa `"mode":"desktop"`; para visualizar una sala activa, `"mode":"viewer"`. El backend valida el access token Supabase con Auth, comprueba el estado de seguridad/cuenta y emite un JWT LiveKit con los grants mínimos. No enviar `LIVEKIT_API_KEY` ni `LIVEKIT_API_SECRET` desde ningún cliente.
+
+Para cerrar una sesión, el anfitrión llama `PATCH /api/live` con su mismo bearer token y `{"roomId":"<UUID>","action":"end"}`. Credi elimina la sala LiveKit y el Ingress WHIP asociados antes de confirmar el estado final.
