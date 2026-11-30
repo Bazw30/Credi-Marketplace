@@ -24,6 +24,8 @@ Registrar en LiveKit Cloud el destino:
 
 `https://credi-marketplace-afiliados.vercel.app/api/live/livekit-webhook`
 
+En el campo **Signing API key**, seleccionar exactamente la API key cuyo identificador coincide con `LIVEKIT_API_KEY` en Vercel; el servidor valida la firma con ese par `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`. Si se usa otra clave de firma, el webhook será rechazado.
+
 Suscribir al menos los eventos `ingress_started`, `ingress_ended`, `track_published`, `participant_left`, `participant_connection_aborted` y `room_finished`. El endpoint verifica el JWT/firma y el hash del cuerpo mediante `WebhookReceiver`, luego actualiza la sala con un cliente Supabase administrativo. No se acepta el estado LIVE desde el navegador.
 
 ## Estado de la sala
