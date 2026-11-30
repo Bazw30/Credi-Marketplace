@@ -174,7 +174,8 @@ export default function ProductPublisher() {
       setStock("1")
       setAudience("")
       setMedia([])
-      router.push("/inventario")
+      const needsSpatialReview = Boolean(models[0] || generateModel3D || generateDepthMap)
+      router.push(needsSpatialReview ? `/products/${encodeURIComponent(createdProduct.id)}` : "/inventario")
       router.refresh()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible registrar la oferta.")
