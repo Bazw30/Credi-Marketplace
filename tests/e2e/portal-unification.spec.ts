@@ -17,6 +17,10 @@ test.describe("Credi unified portal", () => {
       await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
     }
 
+    await page.evaluate(() => window.localStorage.setItem("credi-theme", "dark"));
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
     const homeTitle = page.getByRole("heading", { name: /Descubre\\. Conecta\\.\\s*Haz comercio\\./i });
     await expect(homeTitle).toBeVisible();
     await expect.poll(async () => homeTitle.evaluate((element) => getComputedStyle(element).color)).toBe("rgb(255, 255, 255)");
