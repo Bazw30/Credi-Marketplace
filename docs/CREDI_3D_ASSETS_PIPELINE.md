@@ -4,13 +4,14 @@
 - GLB/GLTF binario con Three.js y GLTFLoader.
 - Iluminación de entorno (RoomEnvironment/PMREM), hemisférica, direccional y de relleno.
 - Lectura de texturas/materiales PBR guardados dentro del GLB.
+- Soporte del loader para extensiones Draco/KTX2; las entradas de IA se normalizan a JPEG y la geometría se remalla con un objetivo inicial de 50.000 polígonos para equilibrar detalle y descarga móvil.
 - DRACO y KTX2 activados para modelos comprimidos.
 - Animación limitada a 30 FPS, resolución WebGL limitada por dispositivo y renderizado solo mientras el visor está visible.
 - Limpieza de geometrías, materiales, texturas, loaders y contexto al desmontar el visor.
 
 ## Entrada de activos
 1. GLB manual: carga del vendedor en el bucket `product-spatial` (50 MB).
-2. Foto: petición asíncrona Meshy Image-to-3D, con GLB y mapas PBR.
+2. Foto: petición asíncrona Meshy Image-to-3D con el selector de modelo documentado `latest`, GLB, texturas PBR, limpieza de iluminación de origen y remallado para web.
 3. Varias vistas: Meshy Multi-Image-to-3D; hasta cuatro vistas de un mismo objeto.
 4. Vídeo: se extraen cuatro fotogramas JPEG en el navegador y se envían como vistas múltiples. El vídeo debe mostrar el objeto desde distintos ángulos; no se envía un MP4 directamente al servicio 3D.
 5. Profundidad: Depth Anything V2 produce un mapa PNG relativo. El mapa se guarda en Supabase y se aplica con un shader de paralaje.
@@ -35,7 +36,7 @@ Aplicar `supabase/migrations/20261130123250_credi_spatial_assets.sql` en Preview
 - Una sola foto puede inferir la parte no visible del objeto; la geometría no es una medición ni una réplica certificada. Para modelos fieles se recomienda capturar varias vistas bien iluminadas.
 - Los mapas monoculares son profundidad relativa, no profundidad métrica.
 - La tarea Meshy usa créditos/plan del proveedor. El vendedor debe activar esa opción conscientemente.
-- El estimador es un contenedor que se debe desplegar en un servicio compatible con HTTPS y memoria suficiente. El Dockerfile está en `services/credi-depth-estimator`.
+- El estimador es un contenedor que se debe desplegar en un servicio compatible con HTTPS y memoria suficiente. El modelo se precarga antes de que el servicio declare estado saludable. El Dockerfile está en `services/credi-depth-estimator`.
 - El acceso real a Meshy y al estimador no se puede certificar hasta introducir los secretos en Vercel Preview y desplegar el estimador.
 
 ## Certificación de dispositivos
