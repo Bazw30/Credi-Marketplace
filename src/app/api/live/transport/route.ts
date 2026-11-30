@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireApiAccountAccess } from "@/lib/auth/api-account-access";
 import { isSameOrigin } from "@/lib/security/csrf";
 import { distributedRateLimit } from "@/lib/security/rate-limit";
@@ -28,12 +29,20 @@ const responseError = (error: string, status: number, code: string) =>
 const liveKitRoomName = (roomId: string) => `credi-live-${roomId}`;
 
 export async function POST(request: Request) {
-  if (!isSameOrigin(request)) {
+  // Browser requests must be same-origin and use the HttpOnly Supabase session.
+  // Native iOS/Android/Electron clients authenticate with their Supabase access token.
+  const authorization = request.headers.get("authorization");
+  const bearerMatch = authorization?.match(/^Bearer\\s+(.+)$/i) ?? null;
+  const nativeBearer = bearerMatch?.[1]?.trim() ?? null;
+
+  if (!nativeBearer && !isSameOrigin(request)) {
     return responseError("Origen no autorizado.", 403, "CSRF_VALIDATION_FAILED");
   }
 
-  const supabase = await createClient();
-  const { data: auth, error: authError } = await supabase.auth.getUser();
+  const supabase = nativeBearer ? createAdminClient() : await createClient();
+  const { data: auth, error: authError } = nativeBearer
+    ? await supabase.auth.getUser(nativeBearer)
+    : await supabase.auth.getUser();
   if (authError) return responseError("No fue posible verificar la sesión.", 401, "AUTHENTICATION_ERROR");
   if (!auth.user) return responseError("Debes iniciar sesión.", 401, "UNAUTHENTICATED");
 
