@@ -48,6 +48,8 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
     let resizeObserver: ResizeObserver | undefined;
     let intersectionObserver: IntersectionObserver | undefined;
     let loadedRoot: any;
+    let loadModel = () => {};
+    let modelLoadStarted = false;
     let dracoLoader: any;
     let ktx2Loader: any;
     let pmrem: any;
@@ -76,6 +78,7 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
     const start = () => {
       if (visible || disposed) return;
       visible = true;
+      loadModel();
       if (renderer && scene && camera) renderFrame();
     };
 
@@ -171,7 +174,10 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
       ktx2Loader.detectSupport(renderer);
       loader.setKTX2Loader(ktx2Loader);
 
-      loader.load(
+      loadModel = () => {
+        if (modelLoadStarted || disposed) return;
+        modelLoadStarted = true;
+        loader.load(
         modelUrl,
         (gltf: any) => {
           if (disposed) return;
@@ -215,6 +221,7 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
           }
         }
       );
+      };
 
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(host);
