@@ -20,7 +20,7 @@ export default function CrediSpatialEngine() {
     const root = document.documentElement;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const selector = '[data-credi-spatial], article.group, .premium-highlight';
+    const selector = '[data-credi-spatial], article.group, article[class*="rounded"], .premium-highlight';
     const observed = new WeakSet<Element>();
     let intersectionObserver: IntersectionObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
