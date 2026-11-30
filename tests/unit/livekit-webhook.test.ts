@@ -37,7 +37,8 @@ function configureRoom(overrides: Record<string, unknown> = {}) {
     eq: (...args: unknown[]) => QueryChain;
     contains: (...args: unknown[]) => QueryChain;
     maybeSingle: () => Promise<{ data: typeof room; error: null }>;
-  };\n  const query = {} as QueryChain;
+  };
+  const query = {} as QueryChain;
   query.select = vi.fn(() => query);
   query.limit = vi.fn(() => query);
   query.eq = vi.fn(() => query);
