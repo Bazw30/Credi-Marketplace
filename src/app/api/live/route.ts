@@ -6,6 +6,7 @@ import { distributedRateLimit } from '@/lib/security/rate-limit'
 import { getRequestIp } from '@/lib/security/auth'
 import { isSameOrigin } from '@/lib/security/csrf'
 import { requireApiAccountAccess } from '@/lib/auth/api-account-access'
+import { endLiveKitSession } from '@/lib/livekit/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -119,7 +120,25 @@ export async function PATCH(request:Request) {
     updates.status='scheduled';updates.started_at=null;updates.ended_at=null
   } else if(p.action==='start'){
     return errorResponse('La sesión se activa automáticamente cuando LiveKit confirma la publicación WebRTC o el ingreso OBS WHIP. Prepara primero la fuente desde el panel de transporte.',409,'LIVE_WAITING_FOR_SOURCE')
-  } else if(p.action==='end'){updates.status='ended';updates.ended_at=new Date().toISOString()
+  } else if(p.action==='end'){
+    const {data:transportRoom}=await supabase
+      .from('chat_live_rooms')
+      .select('stream_provider,metadata')
+      .eq('id',p.roomId)
+      .eq('host_user_id',user.id)
+      .maybeSingle()
+    if(transportRoom?.stream_provider==='livekit'){
+      const metadata=(transportRoom.metadata&&typeof transportRoom.metadata==='object'?transportRoom.metadata:{}) as Record<string,unknown>
+      const roomName=typeof metadata.livekit_room_name==='string'?metadata.livekit_room_name:`credi-live-${p.roomId}`
+      const ingressId=typeof metadata.livekit_ingress_id==='string'?metadata.livekit_ingress_id:null
+      try{
+        await endLiveKitSession({roomName,ingressId})
+      }catch(error){
+        console.error('[live:'+p.roomId+'] LiveKit end failed',error)
+        return errorResponse('No fue posible cerrar completamente la sala LiveKit. El estado de Credi no se marcó como finalizado.',502,'LIVEKIT_END_FAILED')
+      }
+    }
+    updates.status='ended';updates.ended_at=new Date().toISOString()
   } else if(p.action==='cancel'){updates.status='cancelled';updates.ended_at=new Date().toISOString()}
 
   const {data:room,error}=await supabase.from('chat_live_rooms').update(updates).eq('id',p.roomId).eq('host_user_id',user.id)
