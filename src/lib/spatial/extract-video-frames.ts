@@ -4,8 +4,6 @@ export async function extractSpatialVideoFrames(videoUrl: string, count = 4): Pr
   video.preload = 'auto';
   video.muted = true;
   video.playsInline = true;
-  video.src = videoUrl;
-
   const waitFor = (eventName: 'loadedmetadata' | 'seeked' | 'error') => new Promise<void>((resolve, reject) => {
     const onSuccess = () => { cleanup(); resolve(); };
     const onError = () => { cleanup(); reject(new Error('No se pudo leer el vídeo. Comprueba CORS del bucket y que el archivo sea válido.')); };
@@ -18,7 +16,9 @@ export async function extractSpatialVideoFrames(videoUrl: string, count = 4): Pr
   });
 
   try {
-    await waitFor('loadedmetadata');
+    const metadataReady = waitFor('loadedmetadata');
+    video.src = videoUrl;
+    await metadataReady;
     if (!Number.isFinite(video.duration) || video.duration < 1) {
       throw new Error('El vídeo debe durar al menos un segundo para extraer vistas.');
     }
