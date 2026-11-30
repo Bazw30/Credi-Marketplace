@@ -73,17 +73,26 @@ export async function createLiveKitAccessToken(input: {
   return accessToken.toJwt();
 }
 
-export async function createOrFindObsWhipIngress(input: {
-  roomId: string;
-  roomName: string;
-  roomTitle: string;
-  ownerId: string;
-}): Promise<{ ingressId: string; url: string; streamKey: string }> {
+export async function createOrFindObsWhipIngress(
+  input: {
+    roomId: string;
+    roomName: string;
+    roomTitle: string;
+    ownerId: string;
+  },
+  options: { rotate?: boolean } = {},
+): Promise<{ ingressId: string; url: string; streamKey: string }> {
   const { apiHost, apiKey, apiSecret } = getConfig();
   const client = new IngressClient(apiHost, apiKey, apiSecret);
   const participantIdentity = `credi-obs-${input.roomId}`;
   const existing = await client.listIngress({ roomName: input.roomName });
   let ingress = existing.find((item) => item.participantIdentity === participantIdentity);
+
+  // Explicit owner action: delete the former WHIP endpoint before issuing a new key.
+  if (options.rotate && ingress?.ingressId) {
+    await client.deleteIngress(ingress.ingressId);
+    ingress = undefined;
+  }
 
   if (!ingress) {
     ingress = await client.createIngress(IngressInput.WHIP_INPUT, {
