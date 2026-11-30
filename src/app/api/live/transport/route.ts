@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient, createBearerClient } from "@/lib/supabase/server";
 import { requireApiAccountAccess } from "@/lib/auth/api-account-access";
 import { isSameOrigin } from "@/lib/security/csrf";
 import { distributedRateLimit } from "@/lib/security/rate-limit";
@@ -39,7 +38,7 @@ export async function POST(request: Request) {
     return responseError("Origen no autorizado.", 403, "CSRF_VALIDATION_FAILED");
   }
 
-  const supabase = nativeBearer ? createAdminClient() : await createClient();
+  const supabase = nativeBearer ? createBearerClient(nativeBearer) : await createClient();
   const { data: auth, error: authError } = nativeBearer
     ? await supabase.auth.getUser(nativeBearer)
     : await supabase.auth.getUser();
