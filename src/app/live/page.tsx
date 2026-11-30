@@ -98,8 +98,10 @@ export default function LivePage(){
   useEffect(()=>{void load().catch(e=>setMessage(e instanceof Error?e.message:'No fue posible cargar Credi LIVE.'))},[])
   useEffect(()=>{if(selected){void loadProducts(selected.id);void loadTransport(selected.id)}},[selected?.id])
   useEffect(()=>{
-    if(!selected||selected.status!=='live')return
-    const interval=window.setInterval(()=>{void load().catch(error=>setMessage(error instanceof Error?error.message:'No fue posible actualizar el estado LIVE.'))},15000)
+    if(!selected||['ended','cancelled'].includes(selected.status))return
+    // Keep scheduled/prepared rooms synchronized: the Cloudflare connected webhook
+    // changes the authoritative Supabase status, which enables the live chat.
+    const interval=window.setInterval(()=>{void load().catch(error=>setMessage(error instanceof Error?error.message:'No fue posible actualizar el estado LIVE.'))},8000)
     return ()=>window.clearInterval(interval)
   },[selected?.id,selected?.status])
   useEffect(()=>{
@@ -141,11 +143,13 @@ export default function LivePage(){
       return
     }
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:true})
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+      const videoTrack=stream.getVideoTracks()[0]
+      const audioTrack=stream.getAudioTracks()[0]
+      if(!videoTrack||!audioTrack){stream.getTracks().forEach(track=>track.stop());throw new Error('El navegador no entregó una pista de cámara y otra de micrófono.')}
       streamRef.current=stream
-      if(previewRef.current){previewRef.current.srcObject=stream;await previewRef.current.play().catch(()=>{})}
       setCameraOn(true)
-      setMediaReady(true)
+      setMediaReady(videoTrack.readyState==='live'&&audioTrack.readyState==='live')
       setMessage('Fuente de cámara y audio listas para previsualización vertical. Para transmitir, usa un codificador compatible con RTMPS o SRT y las credenciales privadas de esta sala.')
     }catch(error){setMessage(error instanceof Error?error.message:'No fue posible activar cámara y micrófono.')}
   }
@@ -205,6 +209,15 @@ export default function LivePage(){
     await loadProducts(selected.id)
   }
 
+  useEffect(()=>{
+    const video=previewRef.current
+    const stream=streamRef.current
+    if(!cameraOn||!video||!stream)return
+    video.srcObject=stream
+    void video.play().catch(()=>setMessage('La cámara está autorizada, pero el navegador no pudo iniciar la previsualización.'))
+    return ()=>{if(video.srcObject===stream)video.srcObject=null}
+  },[cameraOn])
+
   useEffect(()=>()=>streamRef.current?.getTracks().forEach(track=>track.stop()),[])
 
   return <main className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6 lg:px-8">
@@ -236,7 +249,7 @@ export default function LivePage(){
             {playbackPreviewUrl?<video src={playbackPreviewUrl} controls playsInline className="h-full w-full object-cover"/>:
               <div className="relative flex h-full flex-col items-center justify-center p-8 text-center text-white">
                 {cameraOn&&<video ref={previewRef} muted playsInline className="absolute inset-0 h-full w-full object-cover"/>}
-                <div className="relative z-10 max-w-md rounded-2xl bg-slate-950 px-5 py-4">
+                <div className="pointer-events-none relative z-10 max-w-md rounded-2xl border border-white/10 bg-slate-950/65 px-5 py-4 shadow-lg backdrop-blur-sm">
                   <Video className="mx-auto size-9 text-cyan-300"/>
                   <p className="mt-2 font-black">{mediaReady?'Preflight listo':'Transporte LIVE de producción'}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-300">{mediaReady?'Cámara y micrófono verificados.':'Provisiona Cloudflare Stream para obtener RTMPS y SRT, comprobar la conexión y sincronizar automáticamente la grabación de cada sesión.'}</p>
