@@ -23,7 +23,7 @@
 - `DEPTH_MODEL_ID`: opcional; por defecto Depth Anything V2 Small.
 
 ## Configuración de Supabase
-Aplicar `supabase/migrations/20261130091500_credi_spatial_assets.sql` en Preview antes de probar. Esta migración crea el registro de activos, RLS de vendedor y bucket público de visualización con permisos de escritura acotados por carpeta de usuario. Desplegar además la Edge Function `media-upload` modificada.
+Aplicar `supabase/migrations/20261130123250_credi_spatial_assets.sql` en Preview antes de probar. Esta migración crea el registro de activos, RLS de vendedor y bucket público de visualización con permisos de escritura acotados por carpeta de usuario. Desplegar además la Edge Function `media-upload` modificada.
 
 ## Seguridad
 - Solo el propietario/vendedor del producto puede iniciar generación o adjuntar GLB.
