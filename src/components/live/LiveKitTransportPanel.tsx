@@ -13,13 +13,11 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
   const [message, setMessage] = useState('')
   const [whip, setWhip] = useState<WhipCredentials | null>(null)
   const [copyStatus, setCopyStatus] = useState('')
-  const [mode, setMode] = useState<PublisherMode>('desktop')
   const roomRef = useRef<Room | null>(null)
   const tracksRef = useRef<Awaited<ReturnType<typeof createLocalTracks>>>([])
   const previewRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
-    if (window.matchMedia('(max-width: 767px)').matches) setMode('mobile')
     return () => {
       const room = roomRef.current
       roomRef.current = null
@@ -85,7 +83,6 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
         }
       }
 
-      setMode(nextMode)
       setPublishing(true)
       setPublisherStatus(nextMode === 'mobile' ? 'Móvil WebRTC · publicando' : 'PC WebRTC · publicando')
       setMessage('Señal publicada directamente en LiveKit Edge. El SDK gestiona la recuperación ICE y la adaptación de capas.')
