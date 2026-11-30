@@ -79,22 +79,51 @@ export async function createOrFindObsWhipIngress(
     roomName: string;
     roomTitle: string;
     ownerId: string;
+    existingIngressId?: string;
   },
   options: { rotate?: boolean } = {},
-): Promise<{ ingressId: string; url: string; streamKey: string }> {
+): Promise<{ ingressId: string; participantIdentity: string; url: string; streamKey: string }> {
   const { apiHost, apiKey, apiSecret } = getConfig();
   const client = new IngressClient(apiHost, apiKey, apiSecret);
-  const participantIdentity = `credi-obs-${input.roomId}`;
-  const existing = await client.listIngress({ roomName: input.roomName });
-  let ingress = existing.find((item) => item.participantIdentity === participantIdentity);
+  const baseIdentity = `credi-obs-${input.roomId}`;
+  const existingItems = await client.listIngress({ roomName: input.roomName });
+  const existing =
+    (input.existingIngressId
+      ? existingItems.find((item) => item.ingressId === input.existingIngressId)
+      : undefined) ??
+    existingItems.find((item) => item.participantIdentity === baseIdentity);
 
-  // Explicit owner action: delete the former WHIP endpoint before issuing a new key.
-  if (options.rotate && ingress?.ingressId) {
-    await client.deleteIngress(ingress.ingressId);
-    ingress = undefined;
-  }
+  let ingress = existing;
+  let participantIdentity = existing?.participantIdentity || baseIdentity;
 
-  if (!ingress) {
+  if (options.rotate) {
+    // Provision first, then invalidate the old key. Roll back the new endpoint
+    // if the old endpoint cannot be removed, avoiding a half-rotated state.
+    participantIdentity = `${baseIdentity}-${crypto.randomUUID().slice(0, 8)}`;
+    const nextIngress = await client.createIngress(IngressInput.WHIP_INPUT, {
+      name: `Credi LIVE OBS · ${input.roomTitle.slice(0, 80)}`,
+      roomName: input.roomName,
+      participantIdentity,
+      participantName: "Credi LIVE · OBS",
+      participantMetadata: JSON.stringify({
+        module: "CREDI-LIVE",
+        roomId: input.roomId,
+        ownerId: input.ownerId,
+        source: "obs-whip",
+      }),
+      enableTranscoding: true,
+    });
+
+    if (existing?.ingressId) {
+      try {
+        await client.deleteIngress(existing.ingressId);
+      } catch (error) {
+        await client.deleteIngress(nextIngress.ingressId).catch(() => undefined);
+        throw error;
+      }
+    }
+    ingress = nextIngress;
+  } else if (!ingress) {
     ingress = await client.createIngress(IngressInput.WHIP_INPUT, {
       name: `Credi LIVE OBS · ${input.roomTitle.slice(0, 80)}`,
       roomName: input.roomName,
@@ -106,7 +135,6 @@ export async function createOrFindObsWhipIngress(
         ownerId: input.ownerId,
         source: "obs-whip",
       }),
-      // WHIP transcoding generates compatible simulcast layers for viewers.
       enableTranscoding: true,
     });
   }
@@ -117,6 +145,7 @@ export async function createOrFindObsWhipIngress(
 
   return {
     ingressId: ingress.ingressId,
+    participantIdentity,
     url: ingress.url,
     streamKey: ingress.streamKey,
   };
