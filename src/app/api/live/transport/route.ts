@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 const schema = z.object({
   roomId: z.string().uuid(),
-  mode: z.enum(["mobile", "desktop", "viewer", "obs"]),
+  mode: z.enum(["mobile", "desktop", "viewer", "obs", "obs-rotate"]),
 });
 
 const responseError = (error: string, status: number, code: string) =>
@@ -74,13 +74,13 @@ export async function POST(request: Request) {
     : {};
 
   try {
-    if (mode === "obs") {
+    if (mode === "obs" || mode === "obs-rotate") {
       const ingress = await createOrFindObsWhipIngress({
         roomId: room.id,
         roomName,
         roomTitle: room.title,
         ownerId: auth.user.id,
-      });
+      }, { rotate: mode === "obs-rotate" });
 
       const nextMetadata = {
         ...metadata,
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
           transcoding: true,
           simulcast: "LiveKit Ingress genera las capas al habilitar transcoding.",
         },
-        { status: 201, headers: { "Cache-Control": "no-store" } },
+        { status: mode === "obs-rotate" ? 200 : 201, headers: { "Cache-Control": "no-store" } },
       );
     }
 
