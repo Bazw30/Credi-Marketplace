@@ -26,7 +26,27 @@ Registrar en LiveKit Cloud el destino:
 
 En el campo **Signing API key**, seleccionar exactamente la API key cuyo identificador coincide con `LIVEKIT_API_KEY` en Vercel; el servidor valida la firma con ese par `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`. Si se usa otra clave de firma, el webhook será rechazado.
 
-Suscribir al menos los eventos `ingress_started`, `ingress_ended`, `track_published`, `participant_left`, `participant_connection_aborted` y `room_finished`. El endpoint verifica el JWT/firma y el hash del cuerpo mediante `WebhookReceiver`, luego actualiza la sala con un cliente Supabase administrativo. No se acepta el estado LIVE desde el navegador.
+Seleccionar estos eventos:
+
+- Sala: `room_started`, `room_finished`.
+- Participantes: `participant_joined`, `participant_left`, `participant_connection_aborted`.
+- Publicación: `track_published`.
+- Ingress OBS: `ingress_started`, `ingress_ended`.
+- Grabación futura: `egress_started`, `egress_updated`, `egress_ended`.
+
+El endpoint verifica el JWT/firma y el hash del cuerpo mediante `WebhookReceiver`, requiere el cuerpo HTTP sin parsear, registra el tipo/ID de evento sin guardar el encabezado Authorization y reconoce reintentos duplicados usando los últimos 50 IDs. Los eventos válidos que no pertenecen a una sala Credi de esta arquitectura responden `200` como ignorados; los eventos asociados se guardan en la metadata. `room_started` y `participant_joined` se registran para observabilidad, pero no activan LIVE por sí solos: se exige `track_published` del identity del anfitrión o `ingress_started` del Ingress esperado. No se acepta el estado LIVE desde el navegador.
+
+### Comprobación inicial del webhook
+
+1. En LiveKit Cloud, abre **Settings → Webhooks → Create new webhook**.
+2. Nombre sugerido: `Credi Marketplace Production`.
+3. URL: `https://credi-marketplace-afiliados.vercel.app/api/live/livekit-webhook`.
+4. En **Signing API key**, elige el ID de la API key que corresponde a `LIVEKIT_API_KEY` en Vercel. El secreto asociado se conserva solo en Vercel como `LIVEKIT_API_SECRET`; no se pega en el campo Signing API key ni en la URL.
+5. Guarda y pulsa **Actions → Send a test event**.
+6. En Vercel, abre el proyecto `credi-marketplace-afiliados` → **Logs**, filtra la ruta `/api/live/livekit-webhook` o el texto `credi-livekit-webhook`. Un test firmado sin una sala Credi asociada puede devolver `200` con `ignored: true`; eso confirma recepción y firma, no una emisión real.
+7. Después crea una sala Credi y publica una fuente real. Para OBS espera `ingress_started`; para móvil/PC espera `track_published` del identity anfitrión. Debe aparecer el log `[credi-livekit-webhook] accepted` y el estado de sala debe pasar a `live`.
+
+Interpretación de respuestas: `200` = evento firmado aceptado o ignorado por no corresponder a Credi; `401` = firma/API key-secret no coinciden o falta Authorization; `413` = cuerpo supera el límite; `500` = error al consultar/actualizar Supabase. No publiques capturas que incluyan claves o el encabezado Authorization.
 
 ## Estado de la sala
 
@@ -39,6 +59,48 @@ Suscribir al menos los eventos `ingress_started`, `ingress_ended`, `track_publis
 - La acción Finalizar/Cancelar de Credi elimina la sala LiveKit, desconecta participantes y elimina el Ingress WHIP asociado; el webhook descarta eventos tardíos si la sala ya está finalizada.
 
 La desconexión temporal del publicador WebRTC no finaliza por sí sola la sala; evita falsos cierres durante la recuperación ICE.
+
+## Protocolo de pruebas de campo
+
+### 1. Móvil: Wi-Fi → datos móviles → Wi-Fi
+
+Usar un teléfono físico con el panel web/PWA de esta rama. El proyecto todavía no contiene una aplicación nativa iOS/Android.
+
+1. Iniciar una sesión real con cámara y micrófono, y confirmar que un segundo cliente ve audio y vídeo.
+2. Desactivar Wi-Fi para forzar datos móviles. Mantener el flujo 15–20 segundos.
+3. Volver a activar Wi-Fi y repetir el cambio en sentido inverso.
+4. Registrar hora de cada cambio, tiempo hasta recuperar vídeo/audio, eventos del SDK (`ConnectionQualityChanged`, `Reconnecting`, `Reconnected`) y estado de sala en Credi.
+5. Repetir al menos 10 veces en ubicaciones/señales distintas. Objetivo de producto: recuperar en 3–5 segundos en condiciones normales; no se trata de una garantía fija del protocolo. LiveKit intenta primero reanudar y hacer ICE restart; si no es posible, hace una reconexión completa y emite `Reconnecting`/`Reconnected`.
+
+**Aprobación:** el audio/vídeo regresa sin volver a crear la sala, Credi no marca la sesión como finalizada durante la interrupción, la UI refleja la calidad de red y el anfitrión puede finalizar manualmente aun durante la recuperación.
+
+### 2. Latencia, ancho de banda y pérdida
+
+- Usar las DevTools del navegador para limitar ancho de banda y aumentar latencia.
+- Para pérdida de paquetes real (por ejemplo, 5 %, 10 % y 20 %), usar un perfil de network conditioner que permita definir pérdida; el perfil estándar de throttling del navegador no equivale por sí mismo a un control de packet loss.
+- Mantener una sesión con un publicador y al menos un espectador. Comprobar `ConnectionQualityChanged`, continuidad prioritaria del audio, adaptación de calidad/capas y recuperación al retirar la limitación.
+- Anotar bitrate de subida/bajada, RTT/latencia, pérdida, jitter, calidad del participante y cortes visibles. No aprobar solo porque el WebSocket siga conectado: debe restablecerse el flujo multimedia.
+
+### 3. Corte completo
+
+1. Durante una emisión, activar modo avión durante 10 segundos.
+2. Desactivarlo y esperar la recuperación automática.
+3. Confirmar que la interfaz muestra pérdida/reconexión cuando corresponda, que las pistas vuelven a publicarse y que el espectador recupera la señal.
+4. Si el SDK termina en desconexión definitiva, volver a conectar explícitamente; la sala no debe reactivarse por un webhook antiguo después de que el anfitrión la haya finalizado.
+
+### 4. OBS WHIP y rotación
+
+1. Configurar OBS con **Service: WHIP**, servidor Credi y clave temporal WHIP.
+2. Comenzar con H.264 + audio Opus como perfil de referencia; guardar el log de OBS y verificar `ingress_started`, el estado LIVE y la reproducción en dos espectadores.
+3. Probar resolución/FPS/bitrate crecientes por separado. VP9 y AV1 son códecs WebRTC compatibles con LiveKit en escenarios soportados, pero la compatibilidad de una combinación OBS→WHIP→Ingress depende también del encoder, la versión y la transcodificación. No asumir que todos los codecs funcionan igual en todas las rutas.
+4. Probar bitrate dinámico en **Settings → Advanced → Network** de OBS si la versión instalada ofrece esa opción para WHIP; registrar bitrate y dropped frames antes/después.
+5. Con OBS desconectado, pulsar **Rotar clave WHIP** en Credi. Confirmar que la clave anterior deja de publicar y que la nueva sí conecta. No compartir ambas claves ni capturas completas.
+6. Finalizar la sesión desde Credi y comprobar que la sala LiveKit y el Ingress dejan de aceptar participantes/publicaciones.
+
+### 5. Egress y replays
+
+La suscripción a `egress_started`, `egress_updated` y `egress_ended` deja preparada la observabilidad futura. Esta rama todavía no crea trabajos Egress ni configura un bucket; por eso `record_replay` permanece desactivado y un `egress_ended` solo actualiza metadata de estado. No declarar un replay disponible hasta que el objeto exista, sea accesible por autorización y se reproduzca de principio a fin.
+
 
 ## OBS
 
