@@ -46,7 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)] antialiased" suppressHydrationWarning>
         <ThemeProvider>
-        <MarketplaceAtmosphere />
+          <MarketplaceAtmosphere />
         <LanguageProvider>
           <RegionProvider>
             <AuthProvider>
@@ -65,6 +65,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </AuthProvider>
           </RegionProvider>
         </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
