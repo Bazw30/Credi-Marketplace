@@ -66,7 +66,6 @@ export async function POST(request:Request) {
     const p=parsed.data
     const scheduledAt=p.scheduledAt ? new Date(p.scheduledAt) : null
     if(scheduledAt && Number.isNaN(scheduledAt.getTime())) return errorResponse('La fecha LIVE no es válida.',400,'INVALID_SCHEDULE')
-    const isScheduled = Boolean(scheduledAt && scheduledAt.getTime()>Date.now())
     const roomId = crypto.randomUUID()
 
     const status='scheduled'
