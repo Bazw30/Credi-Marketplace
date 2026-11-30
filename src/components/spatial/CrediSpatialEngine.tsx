@@ -21,7 +21,7 @@ export default function CrediSpatialEngine() {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     const selector = '[data-credi-spatial], article.group, article[class*="rounded"], .premium-highlight';
-    const observed = new WeakSet<Element>();
+    const observed = new Set<Element>();
     let intersectionObserver: IntersectionObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
 
@@ -45,9 +45,21 @@ export default function CrediSpatialEngine() {
       intersectionObserver.observe(element);
     };
 
+    const unregister = (element: Element) => {
+      if (!observed.has(element)) return;
+      intersectionObserver?.unobserve(element);
+      observed.delete(element);
+      if (element instanceof HTMLElement) resetElement(element);
+    };
+
     const scan = (scope: ParentNode) => {
       if (scope instanceof Element && scope.matches(selector)) register(scope);
       scope.querySelectorAll(selector).forEach(register);
+    };
+
+    const release = (scope: ParentNode) => {
+      if (scope instanceof Element && scope.matches(selector)) unregister(scope);
+      scope.querySelectorAll(selector).forEach(unregister);
     };
 
     if ('IntersectionObserver' in window) {
@@ -65,6 +77,9 @@ export default function CrediSpatialEngine() {
       for (const record of records) {
         record.addedNodes.forEach((node) => {
           if (node instanceof Element) scan(node);
+        });
+        record.removedNodes.forEach((node) => {
+          if (node instanceof Element) release(node);
         });
       }
     });
