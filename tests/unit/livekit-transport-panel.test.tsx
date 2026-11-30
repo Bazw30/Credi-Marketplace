@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const liveKit = vi.hoisted(() => ({
-  handlers: {} as Record<string, (...args: any[]) => void>,
+  handlers: {} as Record<string, (...args: unknown[]) => void>,
   createLocalTracks: vi.fn(),
   room: {
     on: vi.fn(),
@@ -48,7 +48,7 @@ describe("LiveKit transport connection-quality UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     liveKit.handlers = {};
-    liveKit.room.on.mockImplementation((name: string, handler: (...args: any[]) => void) => {
+    liveKit.room.on.mockImplementation((name: string, handler: (...args: unknown[]) => void) => {
       liveKit.handlers[name] = handler;
       return liveKit.room;
     });
@@ -64,7 +64,7 @@ describe("LiveKit transport connection-quality UI", () => {
     render(<LiveKitTransportPanel roomId="11111111-1111-4111-8111-111111111111" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Probar cliente móvil web" }));
-    await waitFor(() => expect(liveKit.room.connect).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText(/Estado: Móvil WebRTC · publicando/)).toBeInTheDocument());
 
     liveKit.handlers.connectionQualityChanged("poor", { identity: "credi-host-test" });
     expect(screen.getByText(/Estado: Red débil/)).toBeInTheDocument();
