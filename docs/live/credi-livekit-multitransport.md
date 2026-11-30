@@ -4,8 +4,8 @@
 
 Credi LIVE utiliza una única sala LiveKit por sesión. Hay tres caminos de publicación:
 
-1. **Aplicación móvil — WebRTC:** solicita un token de publicación a `POST /api/live/transport` con `mode: "mobile"`. El cliente nativo consume el SDK de LiveKit de su plataforma. Simulcast y recuperación ICE se gestionan en el SDK; TWCC/congestion control forma parte de la negociación WebRTC, no de un ajuste manual en Supabase.
-2. **PC / Electron — WebRTC:** el cliente solicita `mode: "desktop"` y se conecta directamente al `LIVEKIT_URL` con el token de alcance limitado emitido por el backend. El secreto de API nunca llega al renderer.
+1. **Aplicación móvil — WebRTC/TWCC:** `POST /api/live/transport` con `mode: "mobile"` emite un token de publicación de sala. El panel actual valida el flujo en navegador móvil/PWA. Un cliente iOS/Android nativo puede consumir el mismo contrato con el SDK nativo, pero no existe todavía un proyecto iOS/Android en este repositorio. LiveKit usa TWCC/control de congestión en la negociación WebRTC; simulcast y la recuperación ICE son gestionados por el SDK.
+2. **PC / Electron — WebRTC:** `mode: "desktop"` emite un token de publicación para la sala. El panel existente prueba la ruta WebRTC en el navegador de escritorio. Un renderer Electron puede reutilizar el mismo endpoint y `livekit-client`, sin pasar por RTMPS; sin embargo, el binario/paquete Electron todavía no está incluido ni certificado en este repositorio. El secreto de API nunca llega al renderer.
 3. **OBS — WHIP:** el host solicita `mode: "obs"`. Credi crea o recupera un Ingress WHIP ligado a la sala, con `enableTranscoding: true`; LiveKit genera capas simulcast para los espectadores. OBS recibe el endpoint y la clave en una respuesta `no-store`; la clave no se persiste en Supabase.
 
 ## Variables de entorno
@@ -38,7 +38,7 @@ La desconexión temporal del publicador WebRTC no finaliza por sí sola la sala;
 
 ## OBS
 
-Elegir WHIP como servicio de salida, copiar el servidor y la clave que muestra Credi, y habilitar el bitrate dinámico/control de congestión de OBS cuando esa opción esté disponible en la versión instalada. La clave WHIP debe mantenerse privada y regenerarse si se expone.
+Elegir WHIP como servicio de salida y copiar el servidor y la clave temporal que muestra Credi. Activar Dynamic Bitrate en OBS únicamente cuando la versión instalada lo admita para WHIP; el ajuste es del codificador OBS y no una propiedad que Credi pueda forzar desde Ingress. Credi ofrece una acción autenticada para eliminar el Ingress anterior y rotar la clave si se expone.
 
 ## Seguridad y límites
 
@@ -46,4 +46,10 @@ Elegir WHIP como servicio de salida, copiar el servidor y la clave que muestra C
 - El endpoint de transporte exige sesión autenticada, controles de cuenta, validación same-origin y rate limit.
 - Los datos de acceso WHIP se recuperan/provisionan desde el backend y no se guardan en Supabase.
 - El endpoint antiguo `/api/live/stream` queda retirado (410); el webhook Cloudflare legado permanece separado para conservar compatibilidad de sesiones históricas/replays existentes.
-- Esta sustitución del ingreso no configura por sí sola la grabación Egress ni el almacenamiento de nuevos replays. El pipeline de grabación/reproducción requiere una configuración de destino y pruebas independientes antes de certificar el replay de sesiones nuevas.
+- La creación de salas marca `record_replay: false` mientras no exista destino de grabación LiveKit Egress configurado. No se debe prometer replay de sesiones nuevas. El pipeline de grabación/reproducción requiere credenciales privadas de almacenamiento, configuración Egress, webhooks de finalización y pruebas de reproducción antes de activarse.
+
+## Alcance de clientes nativos y grabación
+
+El endpoint de token ya está separado del cliente web para permitir clientes LiveKit nativos. La aplicación iOS/Android y el binario Electron requieren proyectos/targets propios y pruebas en dispositivos/entornos reales; su ausencia no se presenta como entrega completada. El panel web de esta rama es una implementación verificable del mismo contrato backend.
+
+La grabación Egress permanece desactivada en salas nuevas hasta disponer de un destino de almacenamiento y completar su ciclo de vida. Los LIVE ya históricos de Cloudflare conservan su webhook separado; no se eliminan sus metadatos ni sus replays históricos.
