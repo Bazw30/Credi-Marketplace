@@ -107,8 +107,14 @@ export async function PATCH(request:Request) {
   const parsed=patchSchema.safeParse(await request.json().catch(()=>null))
   if(!parsed.success) return errorResponse('La operación LIVE no es válida.',400,'INVALID_LIVE_OPERATION')
   const p=parsed.data
-  const {data:existing}=await supabase.from('chat_live_rooms').select('id,status').eq('id',p.roomId).eq('host_user_id',user.id).maybeSingle()
+  const {data:existing}=await supabase.from('chat_live_rooms').select('id,status,stream_provider,metadata').eq('id',p.roomId).eq('host_user_id',user.id).maybeSingle()
   if(!existing) return errorResponse('Sesión LIVE no encontrada.',404,'LIVE_ROOM_NOT_FOUND')
+  if(p.action==='end' && existing.status==='ended') {
+    return NextResponse.json({success:true,alreadyEnded:true,status:'ended'},{headers:{'Cache-Control':'no-store'}})
+  }
+  if(p.action==='cancel' && existing.status==='cancelled') {
+    return NextResponse.json({success:true,alreadyCancelled:true,status:'cancelled'},{headers:{'Cache-Control':'no-store'}})
+  }
 
   const updates:Record<string,unknown>={}
   if(p.title!==undefined) updates.title=p.title
@@ -120,26 +126,28 @@ export async function PATCH(request:Request) {
     updates.status='scheduled';updates.started_at=null;updates.ended_at=null
   } else if(p.action==='start'){
     return errorResponse('La sesión se activa automáticamente cuando LiveKit confirma la publicación WebRTC o el ingreso OBS WHIP. Prepara primero la fuente desde el panel de transporte.',409,'LIVE_WAITING_FOR_SOURCE')
-  } else if(p.action==='end'){
-    const {data:transportRoom}=await supabase
-      .from('chat_live_rooms')
-      .select('stream_provider,metadata')
-      .eq('id',p.roomId)
-      .eq('host_user_id',user.id)
-      .maybeSingle()
-    if(transportRoom?.stream_provider==='livekit'){
-      const metadata=(transportRoom.metadata&&typeof transportRoom.metadata==='object'?transportRoom.metadata:{}) as Record<string,unknown>
+  } else if(p.action==='end' || p.action==='cancel'){
+    if(existing.stream_provider==='livekit'){
+      const metadata=(existing.metadata&&typeof existing.metadata==='object'?existing.metadata:{}) as Record<string,unknown>
       const roomName=typeof metadata.livekit_room_name==='string'?metadata.livekit_room_name:`credi-live-${p.roomId}`
       const ingressId=typeof metadata.livekit_ingress_id==='string'?metadata.livekit_ingress_id:null
       try{
         await endLiveKitSession({roomName,ingressId})
       }catch(error){
-        console.error('[live:'+p.roomId+'] LiveKit end failed',error)
-        return errorResponse('No fue posible cerrar completamente la sala LiveKit. El estado de Credi no se marcó como finalizado.',502,'LIVEKIT_END_FAILED')
+        console.error('[live:'+p.roomId+'] LiveKit teardown failed',error)
+        return errorResponse('No fue posible cerrar completamente el transporte LiveKit. El estado de Credi no se marcó como finalizado.',502,'LIVEKIT_END_FAILED')
+      }
+      updates.metadata={
+        ...metadata,
+        livekit_transport_state:'ended',
+        livekit_ingress_id:null,
+        livekit_ingress_identity:null,
+        livekit_ended_at:new Date().toISOString()
       }
     }
-    updates.status='ended';updates.ended_at=new Date().toISOString()
-  } else if(p.action==='cancel'){updates.status='cancelled';updates.ended_at=new Date().toISOString()}
+    updates.status=p.action==='end'?'ended':'cancelled'
+    updates.ended_at=new Date().toISOString()
+  }
 
   const {data:room,error}=await supabase.from('chat_live_rooms').update(updates).eq('id',p.roomId).eq('host_user_id',user.id)
     .select('id,host_user_id,title,status,viewer_count,started_at,ended_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
