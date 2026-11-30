@@ -1249,3 +1249,165 @@ dialog::backdrop {
 .credi-layer-call { z-index: 100; }
 .credi-layer-incoming { z-index: 110; }
 .credi-layer-alert { z-index: 120; }
+
+
+/* ============================================================
+   CREDI OBSIDIAN / EDITORIAL — GLOBAL SURFACE CONTRACT
+   ============================================================ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: dark;
+  --background: #0D0F12;
+  --foreground: #F2F4F7;
+  --surface: #171B22;
+  --surface-secondary: #1D232C;
+  --surface-tertiary: #252D38;
+  --border: #303844;
+  --border-strong: #46515F;
+  --muted: #B0BAC7;
+  --muted-light: #8D98A7;
+  --primary: #9A8BFF;
+  --primary-hover: #B4AAFF;
+  --primary-active: #D0CAFF;
+  --focus-ring: rgb(154 139 255 / 42%);
+  --ambient-accent: #8C7BFF;
+  --ambient-opacity: 0.085;
+  --shadow-marketplace-sm: 0 1px 2px rgb(0 0 0 / 22%);
+  --shadow-marketplace: 0 8px 24px rgb(0 0 0 / 24%);
+  --shadow-marketplace-lg: 0 16px 40px rgb(0 0 0 / 30%);
+  --shadow-marketplace-xl: 0 24px 64px rgb(0 0 0 / 36%);
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.light {
+  color-scheme: light;
+  --background: #F8F9FA;
+  --foreground: #20252D;
+  --surface: #FFFFFF;
+  --surface-secondary: #F1F3F6;
+  --surface-tertiary: #E8ECF1;
+  --border: #DFE4EA;
+  --border-strong: #C8D0DA;
+  --muted: #566170;
+  --muted-light: #697586;
+  --primary: #5145CD;
+  --primary-hover: #4135B8;
+  --primary-active: #352B9D;
+  --focus-ring: rgb(81 69 205 / 24%);
+  --ambient-accent: #786BDF;
+  --ambient-opacity: 0.045;
+  --shadow-marketplace-sm: 0 1px 2px rgb(24 32 45 / 5%);
+  --shadow-marketplace: 0 8px 24px rgb(24 32 45 / 7%);
+  --shadow-marketplace-lg: 0 16px 40px rgb(24 32 45 / 9%);
+  --shadow-marketplace-xl: 0 24px 64px rgb(24 32 45 / 12%);
+}
+
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  isolation: isolate;
+}
+
+.app-content-layer,
+.app-readable-surface,
+.app-readable-surface > main:not(.credi-business-chat) {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+.marketplace-card,
+.marketplace-card-premium,
+.premium-surface,
+.premium-surface-soft,
+.app-readable-surface form,
+.app-readable-surface .form-shell,
+.app-readable-surface .affiliate-form {
+  background: var(--surface) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Liquid Glass is intentionally limited to floating chrome. */
+.credi-glass-nav,
+.credi-glass-popover,
+.credi-glass-toast,
+.credi-glass-player {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--foreground);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 76%, transparent);
+  border-top-color: color-mix(in srgb, var(--foreground) 24%, transparent);
+  box-shadow: var(--shadow-marketplace);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.credi-glass-nav {
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-left: 0;
+  border-right: 0;
+  border-bottom-color: var(--border);
+}
+
+.marketplace-glass {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border-color: color-mix(in srgb, var(--border) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+  backdrop-filter: blur(14px) saturate(1.18);
+}
+
+.credi-theme-toggle {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 650;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.credi-theme-toggle:hover { border-color: var(--primary); transform: translateY(-1px); }
+.credi-theme-toggle:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .credi-glass-nav, .credi-glass-popover, .credi-glass-toast, .credi-glass-player {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .credi-theme-toggle { transition: none; }
+}
+
+/* Ambient light: static low-opacity color fields; no full-screen video or shader loop. */
+.credi-ambient {
+  --ambient-x: 0;
+  --ambient-y: 0;
+  opacity: var(--ambient-opacity, .085);
+  background:
+    radial-gradient(42rem 30rem at calc(8% + var(--ambient-x) * 2%) calc(-8% + var(--ambient-y) * 2%), color-mix(in srgb, var(--ambient-accent) 68%, transparent), transparent 72%),
+    radial-gradient(34rem 28rem at calc(94% + var(--ambient-x) * 2%) calc(4% + var(--ambient-y) * 2%), color-mix(in srgb, #3B82F6 44%, transparent), transparent 74%);
+  transform: translateZ(0);
+  transition: opacity 220ms ease;
+  contain: strict;
+}
+.credi-ambient[data-paused="true"] { opacity: 0; }
+@media (max-width: 700px) { .credi-ambient { opacity: calc(var(--ambient-opacity, .085) * .7); } }
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
+  .credi-ambient { display: none; }
+}
