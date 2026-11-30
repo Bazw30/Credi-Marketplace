@@ -8,7 +8,16 @@ export const dynamic = "force-dynamic";
 const ignored = () => NextResponse.json({ success: true, ignored: true });
 
 export async function POST(request: Request) {
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > 1_000_000) {
+    return NextResponse.json({ success: false, error: "Webhook demasiado grande." }, { status: 413 });
+  }
+
   const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > 1_000_000) {
+    return NextResponse.json({ success: false, error: "Webhook demasiado grande." }, { status: 413 });
+  }
+
   let event;
   try {
     event = await verifyLiveKitWebhook(rawBody, request.headers.get("authorization"));
@@ -54,15 +63,30 @@ export async function POST(request: Request) {
       ...metadata,
       livekit_last_event: eventType,
       livekit_last_event_at: new Date().toISOString(),
+      livekit_transport_state:
+        (eventType === "ingress_started" && isExpectedIngress) ||
+        (eventType === "track_published" && isExpectedHost)
+          ? "publishing"
+          : metadata.livekit_transport_state,
     },
   };
 
   if ((eventType === "ingress_started" && isExpectedIngress) || (eventType === "track_published" && isExpectedHost)) {
     updates.status = "live";
     if (!room.started_at) updates.started_at = new Date().toISOString();
-  } else if ((eventType === "ingress_ended" && isExpectedIngress) || eventType === "room_finished") {
+    (updates.metadata as Record<string, unknown>).livekit_transport_state = "publishing";
+  } else if (
+    (eventType === "ingress_ended" && isExpectedIngress) ||
+    (eventType === "participant_disconnected" && isExpectedHost)
+  ) {
+    // A source can reconnect after a short network interruption. Keep the session
+    // recoverable; only room_finished (or the host's explicit End action) closes it.
+    if (room.status === "live") updates.status = "scheduled";
+    (updates.metadata as Record<string, unknown>).livekit_transport_state = "awaiting-source";
+  } else if (eventType === "room_finished") {
     updates.status = "ended";
     updates.ended_at = new Date().toISOString();
+    (updates.metadata as Record<string, unknown>).livekit_transport_state = "ended";
   }
 
   const { error: updateError } = await supabase
