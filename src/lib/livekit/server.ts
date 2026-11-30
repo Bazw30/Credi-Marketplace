@@ -1,6 +1,6 @@
 import "server-only";
 
-import { IngressClient, AccessToken, WebhookReceiver } from "livekit-server-sdk";
+import { IngressClient, AccessToken, RoomServiceClient, WebhookReceiver } from "livekit-server-sdk";
 import { IngressInput } from "@livekit/protocol";
 
 type LiveKitConfig = {
@@ -149,6 +149,23 @@ export async function createOrFindObsWhipIngress(
     url: ingress.url,
     streamKey: ingress.streamKey,
   };
+}
+
+export async function endLiveKitSession(input: {
+  roomName: string;
+  ingressId?: string | null;
+}): Promise<void> {
+  const { apiHost, apiKey, apiSecret } = getConfig();
+  const roomService = new RoomServiceClient(apiHost, apiKey, apiSecret);
+  const ingressClient = new IngressClient(apiHost, apiKey, apiSecret);
+
+  // DeleteRoom forcibly disconnects every participant, including viewers.
+  await roomService.deleteRoom(input.roomName);
+
+  // Deleting the ingress invalidates the OBS WHIP endpoint for future sends.
+  if (input.ingressId) {
+    await ingressClient.deleteIngress(input.ingressId);
+  }
 }
 
 export async function verifyLiveKitWebhook(rawBody: string, authorization: string | null) {
