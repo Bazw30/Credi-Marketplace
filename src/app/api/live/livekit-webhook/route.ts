@@ -53,6 +53,10 @@ export async function POST(request: Request) {
   if (roomName && roomName !== expectedRoomName) return ignored();
 
   const eventType = event.event;
+  // Late, duplicated deliveries must never resurrect an explicitly closed session.
+  if ((room.status === "ended" || room.status === "cancelled") && eventType !== "room_finished") {
+    return ignored();
+  }
   const isExpectedIngress = typeof metadata.livekit_ingress_id === "string"
     && metadata.livekit_ingress_id === ingressId;
   const isExpectedHost = typeof metadata.livekit_host_identity === "string"
