@@ -68,7 +68,7 @@ async function saveGeneratedModel(
   let url: URL;
   try { url = new URL(remoteUrl); } catch { throw new Error('INVALID_MODEL_URL'); }
   if (url.protocol !== 'https:' || !['assets.meshy.ai', 'assets.meshy.cn'].includes(url.hostname)) throw new Error('UNTRUSTED_MODEL_HOST');
-  const downloaded = await fetch(url.toString(), { cache: 'no-store', signal: AbortSignal.timeout(45_000) });
+  const downloaded = await fetch(url.toString(), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(45_000) });
   if (!downloaded.ok || Number(downloaded.headers.get('content-length') ?? 0) > MAX_MODEL_BYTES) throw new Error('MODEL_DOWNLOAD_FAILED');
   const bytes = Buffer.from(await downloaded.arrayBuffer());
   if (!bytes.length || bytes.length > MAX_MODEL_BYTES) throw new Error('MODEL_TOO_LARGE');
@@ -135,7 +135,7 @@ async function createDepthAsset(
 ) {
   const endpoint = process.env.CREDI_DEPTH_PROVIDER_URL?.trim();
   const token = process.env.CREDI_DEPTH_PROVIDER_TOKEN?.trim();
-  if (!endpoint) throw new Error('DEPTH_PROVIDER_NOT_CONFIGURED');
+  if (!endpoint || !token) throw new Error('DEPTH_PROVIDER_NOT_CONFIGURED');
   const providerUrl = new URL(endpoint);
   if (providerUrl.protocol !== 'https:') throw new Error('DEPTH_PROVIDER_REQUIRES_HTTPS');
 
@@ -220,7 +220,7 @@ export async function POST(request: NextRequest, context: Context) {
     const { data: files, error } = await supabase.storage.from('product-spatial').list(folder, { search: name, limit: 10 });
     if (error || !files?.some((file) => file.name === name)) return fail('No se encontró el archivo GLB cargado.', 404, 'MODEL_FILE_NOT_FOUND');
     const { data: publicUrl } = supabase.storage.from('product-spatial').getPublicUrl(path);
-    const response = await fetch(publicUrl.publicUrl, { headers: { Range: 'bytes=0-3' }, cache: 'no-store' });
+    const response = await fetch(publicUrl.publicUrl, { headers: { Range: 'bytes=0-3' }, cache: 'no-store', redirect: 'error' });
     if (!response.ok) return fail('No se pudo verificar el archivo GLB.', 422, 'MODEL_FILE_UNAVAILABLE');
     const signature = Buffer.from(await response.arrayBuffer()).subarray(0, 4);
     if (signature.toString('ascii') !== 'glTF') return fail('El archivo no contiene una cabecera GLB válida.', 422, 'INVALID_GLB_SIGNATURE');
