@@ -17,7 +17,7 @@ Un CI verde, un Live Input creado o una respuesta HTTP 200 no son por sí solos 
 - [ ] Confirmar que Cloudflare Stream está habilitado para la cuenta objetivo.
 - [ ] Crear un token de cuenta limitado a la cuenta Credi, con los permisos mínimos:
   - [ ] **Stream Read** para listar Live Inputs, consultar estado y consultar vídeos/grabaciones.
-  - [ ] **Stream Edit** para crear, actualizar, habilitar/deshabilitar entradas y rotar claves cuando sea necesario.
+  - [ ] **Stream Write** para crear, actualizar, habilitar/deshabilitar entradas y rotar claves cuando sea necesario.
 - [ ] Verificar el token con el endpoint de verificación de Cloudflare.
 - [ ] Confirmar que el token puede listar Live Inputs.
 - [ ] Crear un Live Input de prueba y consultar su estado.
