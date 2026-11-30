@@ -13,7 +13,7 @@ const ALLOWED = [
   'audio/aac', 'audio/flac', 'audio/m4a', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/opus', 'audio/webm', 'audio/wav', 'audio/x-m4a', 'audio/x-wav',
   'application/pdf',
 ]
-const PRIVATE_CHAT_ALLOWED = new Set(ALLOWED)
+const PRIVATE_CHAT_ALLOWED = new Set(ALLOWED.filter((type) => type !== 'model/gltf-binary'))
 const PRIVATE_CHAT_MAX = 524288000
 const PUBLIC_MAX = 524288000
 
