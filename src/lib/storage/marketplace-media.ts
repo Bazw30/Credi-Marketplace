@@ -32,7 +32,7 @@ export function validateMarketplaceMedia(file: File, kind?: MarketplaceMediaKind
     throw new Error('El modelo debe estar en formato GLB binario (.glb).')
   }
 
-  if (!allowed.has(file.type)) {
+  if (!(validKind === 'model' && file.type === '') && !allowed.has(file.type)) {
     throw new Error(validKind === 'video'
       ? 'Formato de vídeo no compatible. Usa MP4, WebM o MOV.'
       : validKind === 'audio'
