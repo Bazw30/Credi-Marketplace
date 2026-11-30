@@ -230,9 +230,10 @@ export default function ProductPublisher() {
               <MarketplaceMediaUploader kind="video" maxFiles={1} multiple={false} value={videos} onChange={(next) => setMedia([...images, ...next, ...models])} />
             </div>
 
-            <div className="mt-8 border-t border-[var(--border)] pt-8">
-              <div className="mb-4">
-                <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">03 · Experiencia espacial</p>
+            {offeringType === "product" && (
+              <div className="mt-8 border-t border-[var(--border)] pt-8">
+                <div className="mb-4">
+                  <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">03 · Experiencia espacial</p>
                 <h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Dale volumen a tu producto</h2>
                 <p className="mt-1 text-sm leading-6 text-[var(--muted)]">Sube un modelo GLB propio o solicita generación a partir de tus fotos/vídeo. También puedes crear un mapa de profundidad para paralaje 2.5D.</p>
               </div>
@@ -246,8 +247,9 @@ export default function ProductPublisher() {
                   <input type="checkbox" checked={generateDepthMap} onChange={(event) => setGenerateDepthMap(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
                   <span><span className="block text-sm font-black text-[var(--foreground)]">Generar mapa de profundidad IA</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Crea una profundidad relativa desde la primera imagen. Requiere el servicio Credi Depth Estimator desplegado.</span></span>
                 </label>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="mt-8 border-t border-[var(--border)] pt-8">
               <div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">04 · Distribución</p><h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Activa tus canales comerciales</h2><p className="mt-1 text-sm text-[var(--muted)]">B2B está disponible como canal de publicación desde el mismo activo. Los controles se guardan junto con la oferta.</p></div>
