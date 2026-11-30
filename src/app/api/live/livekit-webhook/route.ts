@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     (updates.metadata as Record<string, unknown>).livekit_transport_state = "publishing";
   } else if (
     (eventType === "ingress_ended" && isExpectedIngress) ||
-    (eventType === "participant_left" && isExpectedHost)
+    ((eventType === "participant_left" || eventType === "participant_connection_aborted") && isExpectedHost)
   ) {
     // A source can reconnect after a short network interruption. Keep the session
     // recoverable; only room_finished (or the host's explicit End action) closes it.
