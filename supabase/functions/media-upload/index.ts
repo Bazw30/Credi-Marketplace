@@ -5,9 +5,10 @@ const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
 
 const PUBLIC_BUCKET = 'marketplace-media'
+const SPATIAL_BUCKET = 'product-spatial'
 const PRIVATE_BUCKET = 'credichat-private'
 const ALLOWED = [
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'model/gltf-binary',
   'video/mp4', 'video/webm', 'video/quicktime',
   'audio/aac', 'audio/flac', 'audio/m4a', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/opus', 'audio/webm', 'audio/wav', 'audio/x-m4a', 'audio/x-wav',
   'application/pdf',
@@ -114,11 +115,15 @@ Deno.serve(async (request) => {
   if (!Number.isSafeInteger(fileSize) || fileSize <= 0) return response({ error: 'INVALID_FILE_SIZE' }, 400, origin)
 
   const isPrivateChat = context === 'credibusiness-chat'
-  const bucket = isPrivateChat ? PRIVATE_BUCKET : PUBLIC_BUCKET
-  const bucketLimit = isPrivateChat ? PRIVATE_CHAT_MAX : PUBLIC_MAX
+  const isSpatialModel = context === 'spatial-model'
+  const bucket = isPrivateChat ? PRIVATE_BUCKET : isSpatialModel ? SPATIAL_BUCKET : PUBLIC_BUCKET
+  const bucketLimit = isPrivateChat ? PRIVATE_CHAT_MAX : isSpatialModel ? 50 * 1024 * 1024 : PUBLIC_MAX
+  const spatialAllowed = new Set(['model/gltf-binary'])
   const allowedForContext = isPrivateChat
     ? PRIVATE_CHAT_ALLOWED
-    : new Set(ALLOWED.filter((type) => type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')))
+    : isSpatialModel
+      ? spatialAllowed
+      : new Set(ALLOWED.filter((type) => (type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')) && type !== 'model/gltf-binary'))
   if (!allowedForContext.has(contentType)) return response({ error: 'UNSUPPORTED_MEDIA_TYPE' }, 415, origin)
   if (fileSize > bucketLimit) return response({ error: 'FILE_TOO_LARGE' }, 413, origin)
 
