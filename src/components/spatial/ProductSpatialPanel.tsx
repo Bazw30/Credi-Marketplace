@@ -15,6 +15,8 @@ type SpatialAsset = {
   error_message: string | null;
 };
 
+type SpatialView = 'model' | 'depth';
+
 export default function ProductSpatialPanel({
   productId,
   title,
@@ -26,6 +28,7 @@ export default function ProductSpatialPanel({
 }) {
   const [assets, setAssets] = useState<SpatialAsset[]>([]);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<SpatialView>('model');
 
   useEffect(() => {
     let cancelled = false;
@@ -47,7 +50,7 @@ export default function ProductSpatialPanel({
         const processing = nextAssets.some((asset) => asset.status === 'pending' || asset.status === 'in_progress');
         if (processing && attempts < 120) {
           attempts += 1;
-          timer = setTimeout(refresh, 5000);
+          timer = setTimeout(refresh, 8000);
         }
       } catch {
         if (!cancelled) setLoading(false);
@@ -65,6 +68,9 @@ export default function ProductSpatialPanel({
   const depth = assets.find((asset) => asset.asset_type === 'depth' && asset.status === 'succeeded' && asset.asset_url);
   const running = assets.find((asset) => asset.status === 'pending' || asset.status === 'in_progress');
   const failed = assets.find((asset) => asset.status === 'failed' && asset.error_message);
+  const activeView: SpatialView = model
+    ? view === 'depth' && depth ? 'depth' : 'model'
+    : 'depth';
 
   if (loading || (!model && !depth && !running && !failed)) return null;
 
@@ -74,8 +80,21 @@ export default function ProductSpatialPanel({
         <span className="grid size-10 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Layers3 size={19}/></span>
         <div><h2 className="font-black">Experiencia espacial</h2><p className="text-xs text-[var(--muted)]">Visualización interactiva del producto</p></div>
       </div>
-      {model?.asset_url && <Product3DViewer modelUrl={model.asset_url} title={title}/>}
-      {depth?.asset_url && imageUrl && <DepthParallaxViewer imageUrl={imageUrl} depthMapUrl={depth.asset_url} title={title}/>}
+
+      {model && depth && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Seleccionar experiencia espacial">
+          <button type="button" onClick={() => setView('model')} aria-pressed={activeView === 'model'} className={'rounded-full border px-4 py-2 text-xs font-bold transition ' + (activeView === 'model' ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]')}>
+            Modelo 3D
+          </button>
+          <button type="button" onClick={() => setView('depth')} aria-pressed={activeView === 'depth'} className={'rounded-full border px-4 py-2 text-xs font-bold transition ' + (activeView === 'depth' ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]')}>
+            Profundidad 2.5D
+          </button>
+        </div>
+      )}
+
+      {activeView === 'model' && model?.asset_url && <Product3DViewer modelUrl={model.asset_url} title={title}/>}
+      {activeView === 'depth' && depth?.asset_url && imageUrl && <DepthParallaxViewer imageUrl={imageUrl} depthMapUrl={depth.asset_url} title={title}/>}
+
       {running && (
         <div className="flex items-center gap-3 rounded-2xl border border-[var(--primary)]/20 bg-[var(--surface)] p-4 text-sm">
           <Box className="size-5 shrink-0 text-[var(--primary)]"/>
