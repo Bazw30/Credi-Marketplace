@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createBearerClient } from '@/lib/supabase/server'
 import { distributedRateLimit } from '@/lib/security/rate-limit'
 import { getRequestIp } from '@/lib/security/auth'
 import { isSameOrigin } from '@/lib/security/csrf'
-import { createLiveInput, isCloudflareConfigured } from '@/lib/cloudflare/stream'
 import { requireApiAccountAccess } from '@/lib/auth/api-account-access'
+import { endLiveKitSession } from '@/lib/livekit/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,9 +29,18 @@ const patchSchema = z.object({
 const errorResponse = (message:string,status:number,code:string) =>
   NextResponse.json({ success:false,error:message,code }, { status, headers:{'Cache-Control':'no-store'} })
 
-export async function GET() {
-  const supabase = await createClient()
-  const { data:{user}, error:authError } = await supabase.auth.getUser()
+async function resolveLiveRequestAuth(request: Request) {
+  const authorization = request.headers.get('authorization')
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || null
+  const supabase = bearer ? createBearerClient(bearer) : await createClient()
+  const { data: { user }, error } = bearer
+    ? await supabase.auth.getUser(bearer)
+    : await supabase.auth.getUser()
+  return { supabase, user, error, nativeBearer: bearer }
+}
+
+export async function GET(request: Request) {
+  const { supabase, user, error:authError } = await resolveLiveRequestAuth(request)
   if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
   if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
   const access = await requireApiAccountAccess(supabase, user.id)
@@ -39,10 +48,10 @@ export async function GET() {
 
   const [{data:rooms,error:roomError},{data:liveRooms}] = await Promise.all([
     supabase.from('chat_live_rooms').select('id,host_user_id,conversation_id,title,status,viewer_count,started_at,ended_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').eq('host_user_id',user.id).order('created_at',{ascending:false}).limit(50),
-    supabase.from('chat_live_rooms').select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').eq('status','live').eq('stream_provider','cloudflare_stream').not('playback_url','is',null).order('started_at',{ascending:false}).limit(30),
+    supabase.from('chat_live_rooms').select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').eq('status','live').eq('stream_provider','livekit').order('started_at',{ascending:false}).limit(30),
   ])
   if(roomError) return errorResponse('No fue posible cargar las sesiones LIVE.',500,'LIVE_ROOMS_UNAVAILABLE')
-  const safeRooms=(rooms??[]).map(room => room.status==='live' && room.stream_provider!=='cloudflare_stream'
+  const safeRooms=(rooms??[]).map(room => room.status==='live' && room.stream_provider!=='cloudflare_stream' && room.stream_provider!=='livekit'
     ? {...room,status:'scheduled',started_at:null}
     : room)
   return NextResponse.json({ rooms:safeRooms, discovery:liveRooms??[] }, { headers:{'Cache-Control':'private, no-store'} })
@@ -51,9 +60,8 @@ export async function GET() {
 export async function POST(request:Request) {
   const requestId=crypto.randomUUID()
   try {
-    if(!isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
-    const supabase=await createClient()
-    const {data:{user},error:authError}=await supabase.auth.getUser()
+    const { supabase, user, error:authError, nativeBearer } = await resolveLiveRequestAuth(request)
+    if(!nativeBearer && !isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
     if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
     if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
     const access = await requireApiAccountAccess(supabase, user.id)
@@ -67,43 +75,20 @@ export async function POST(request:Request) {
     const p=parsed.data
     const scheduledAt=p.scheduledAt ? new Date(p.scheduledAt) : null
     if(scheduledAt && Number.isNaN(scheduledAt.getTime())) return errorResponse('La fecha LIVE no es válida.',400,'INVALID_SCHEDULE')
-    const isScheduled = Boolean(scheduledAt && scheduledAt.getTime()>Date.now())
+    const roomId = crypto.randomUUID()
 
-    // A camera preview is not a broadcast. Immediate LIVE sessions require a real
-    // server-side transport; never publish a room as live without one.
-    if(!isScheduled && !isCloudflareConfigured()) {
-      return errorResponse(
-        'La transmisión LIVE no está habilitada todavía: configura CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en Vercel. No se creó una sala falsa.',
-        503,
-        'CLOUDFLARE_STREAM_NOT_CONFIGURED'
-      )
-    }
     const status='scheduled'
 
     const {data:room,error}=await supabase.from('chat_live_rooms').insert({
-      host_user_id:user.id,title:p.title,description:p.description,status,
+      id:roomId,host_user_id:user.id,title:p.title,description:p.description,status,
       scheduled_at:scheduledAt?.toISOString()??null,started_at:null,
-      cover_media:p.coverMedia,stream_provider:isCloudflareConfigured()?'cloudflare_stream':'external',
-      settings:{q_and_a:true,comments:true,record_replay:true,product_pinning:true,moderation:true,reactions:true,guest_stage:true},
-      metadata:{module:'CREDI-LIVE',version:'2.3',request_id:requestId,transport_state:isCloudflareConfigured()?'provisioning':'not_configured'}
+      cover_media:p.coverMedia,stream_provider:'livekit',
+      settings:{q_and_a:true,comments:true,record_replay:false,product_pinning:true,moderation:true,reactions:true,guest_stage:true},
+      metadata:{module:'CREDI-LIVE',version:'3.0',request_id:requestId,transport_state:'awaiting-livekit-source',recording_state:'egress_not_configured',livekit_room_name:`credi-live-${roomId}`}
     }).select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
 
     if(error||!room){console.error('[live:'+requestId+'] create failed',error);return errorResponse('No fue posible crear la sesión LIVE.',500,'LIVE_ROOM_CREATE_FAILED')}
-    let transport:null|{inputId:string;rtmps:{url:string;streamKey:string}|null;playback:{hls?:string;dash?:string}|null;webRTC:{url:string}|null}=null
-    if(isCloudflareConfigured()){
-      try{
-        const input=await createLiveInput(room.id,room.title)
-        const metadata={module:'CREDI-LIVE',version:'2.2',request_id:requestId,cloudflare_live_input_id:input.uid,cloudflare_hls_url:input.playback?.hls||null,cloudflare_dash_url:input.playback?.dash||null,cloudflare_whip_url:input.webRTC?.url||null,cloudflare_whep_url:input.webRTCPlayback?.url||null,transport:'cloudflare-stream-rtmps',transport_version:'2026-09'}
-        const {data:linked,error:linkError}=await supabase.from('chat_live_rooms').update({metadata,playback_url:input.playback?.hls||null,stream_provider:'cloudflare_stream'}).eq('id',room.id).select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
-        if(linkError||!linked) throw new Error('LIVE_TRANSPORT_LINK_FAILED')
-        transport={inputId:input.uid,rtmps:input.rtmps||null,playback:input.playback||null,webRTC:input.webRTC||null}
-        return NextResponse.json({success:true,room:linked,transport},{status:201,headers:{'Cache-Control':'no-store'}})
-      }catch(error){
-        console.error('[live:'+requestId+'] cloudflare provisioning failed',error)
-        return errorResponse('La sala LIVE fue creada, pero no se pudo provisionar el transporte de producción. Revisa la configuración de Cloudflare Stream en Vercel.',503,'LIVE_TRANSPORT_PROVISION_FAILED')
-      }
-    }
-    return NextResponse.json({success:true,room,transport},{status:201,headers:{'Cache-Control':'no-store'}})
+    return NextResponse.json({success:true,room},{status:201,headers:{'Cache-Control':'no-store'}})
   } catch(error) {
     console.error('[live:'+requestId+'] unexpected',error)
     return errorResponse('No fue posible procesar la sesión LIVE.',500,'LIVE_INTERNAL_ERROR')
@@ -111,9 +96,8 @@ export async function POST(request:Request) {
 }
 
 export async function PATCH(request:Request) {
-  if(!isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
-  const supabase=await createClient()
-  const {data:{user},error:authError}=await supabase.auth.getUser()
+  const { supabase, user, error:authError, nativeBearer } = await resolveLiveRequestAuth(request)
+  if(!nativeBearer && !isSameOrigin(request)) return errorResponse('Origen no autorizado.',403,'CSRF_VALIDATION_FAILED')
   if(authError) return errorResponse('No fue posible verificar la sesión.',401,'AUTHENTICATION_ERROR')
   if(!user) return errorResponse('Debes iniciar sesión.',401,'UNAUTHENTICATED')
   const access = await requireApiAccountAccess(supabase, user.id)
@@ -122,8 +106,14 @@ export async function PATCH(request:Request) {
   const parsed=patchSchema.safeParse(await request.json().catch(()=>null))
   if(!parsed.success) return errorResponse('La operación LIVE no es válida.',400,'INVALID_LIVE_OPERATION')
   const p=parsed.data
-  const {data:existing}=await supabase.from('chat_live_rooms').select('id,status').eq('id',p.roomId).eq('host_user_id',user.id).maybeSingle()
+  const {data:existing}=await supabase.from('chat_live_rooms').select('id,status,stream_provider,metadata').eq('id',p.roomId).eq('host_user_id',user.id).maybeSingle()
   if(!existing) return errorResponse('Sesión LIVE no encontrada.',404,'LIVE_ROOM_NOT_FOUND')
+  if(p.action==='end' && existing.status==='ended') {
+    return NextResponse.json({success:true,alreadyEnded:true,status:'ended'},{headers:{'Cache-Control':'no-store'}})
+  }
+  if(p.action==='cancel' && existing.status==='cancelled') {
+    return NextResponse.json({success:true,alreadyCancelled:true,status:'cancelled'},{headers:{'Cache-Control':'no-store'}})
+  }
 
   const updates:Record<string,unknown>={}
   if(p.title!==undefined) updates.title=p.title
@@ -134,14 +124,29 @@ export async function PATCH(request:Request) {
     if(!p.scheduledAt||new Date(p.scheduledAt).getTime()<=Date.now()) return errorResponse('Programa el LIVE para una fecha futura.',400,'INVALID_SCHEDULE')
     updates.status='scheduled';updates.started_at=null;updates.ended_at=null
   } else if(p.action==='start'){
-    const {data:transportRoom}=await supabase.from('chat_live_rooms').select('stream_provider,metadata').eq('id',p.roomId).eq('host_user_id',user.id).maybeSingle()
-    const metadata=(transportRoom?.metadata&&typeof transportRoom.metadata==='object'?transportRoom.metadata:{}) as Record<string,unknown>
-    if(!isCloudflareConfigured() || transportRoom?.stream_provider!=='cloudflare_stream' || typeof metadata.cloudflare_live_input_id!=='string') {
-      return errorResponse('No se puede iniciar LIVE todavía: falta provisionar el transporte de transmisión. Configura Cloudflare Stream en Vercel y vuelve a preparar la sala.',503,'LIVE_TRANSPORT_NOT_READY')
+    return errorResponse('La sesión se activa automáticamente cuando LiveKit confirma la publicación WebRTC o el ingreso OBS WHIP. Prepara primero la fuente desde el panel de transporte.',409,'LIVE_WAITING_FOR_SOURCE')
+  } else if(p.action==='end' || p.action==='cancel'){
+    if(existing.stream_provider==='livekit'){
+      const metadata=(existing.metadata&&typeof existing.metadata==='object'?existing.metadata:{}) as Record<string,unknown>
+      const roomName=typeof metadata.livekit_room_name==='string'?metadata.livekit_room_name:`credi-live-${p.roomId}`
+      const ingressId=typeof metadata.livekit_ingress_id==='string'?metadata.livekit_ingress_id:null
+      try{
+        await endLiveKitSession({roomName,ingressId})
+      }catch(error){
+        console.error('[live:'+p.roomId+'] LiveKit teardown failed',error)
+        return errorResponse('No fue posible cerrar completamente el transporte LiveKit. El estado de Credi no se marcó como finalizado.',502,'LIVEKIT_END_FAILED')
+      }
+      updates.metadata={
+        ...metadata,
+        livekit_transport_state:'ended',
+        livekit_ingress_id:null,
+        livekit_ingress_identity:null,
+        livekit_ended_at:new Date().toISOString()
+      }
     }
-    return errorResponse('La sala está preparada. Inicia la señal desde OBS u otro codificador RTMPS; Credi marcará LIVE cuando Cloudflare confirme la conexión.',409,'LIVE_WAITING_FOR_ENCODER')
-  } else if(p.action==='end'){updates.status='ended';updates.ended_at=new Date().toISOString()
-  } else if(p.action==='cancel'){updates.status='cancelled';updates.ended_at=new Date().toISOString()}
+    updates.status=p.action==='end'?'ended':'cancelled'
+    updates.ended_at=new Date().toISOString()
+  }
 
   const {data:room,error}=await supabase.from('chat_live_rooms').update(updates).eq('id',p.roomId).eq('host_user_id',user.id)
     .select('id,host_user_id,title,status,viewer_count,started_at,ended_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
