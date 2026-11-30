@@ -31,7 +31,7 @@ const errorResponse = (message:string,status:number,code:string) =>
 
 async function resolveLiveRequestAuth(request: Request) {
   const authorization = request.headers.get('authorization')
-  const bearer = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() || null
+  const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || null
   const supabase = bearer ? createAdminClient() : await createClient()
   const { data: { user }, error } = bearer
     ? await supabase.auth.getUser(bearer)
