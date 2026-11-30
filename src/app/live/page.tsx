@@ -36,7 +36,9 @@ export default function LivePage(){
     if(!response.ok)throw new Error(data.error||'No fue posible cargar Credi LIVE.')
     setRooms(data.rooms||[])
     setDiscovery(data.discovery||[])
-    setSelected((current)=>current||data.rooms?.[0]||null)
+    setSelected((current)=>current
+      ? data.rooms?.find((room:Room)=>room.id===current.id) ?? data.rooms?.[0] ?? null
+      : data.rooms?.[0] ?? null)
   }
 
   async function loadProducts(roomId:string){
