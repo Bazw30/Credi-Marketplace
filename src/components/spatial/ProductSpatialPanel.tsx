@@ -69,7 +69,7 @@ export default function ProductSpatialPanel({
   if (loading || (!model && !depth && !running && !failed)) return null;
 
   return (
-    <section className="mt-8 space-y-4" aria-label="Experiencia espacial del producto">
+    <section data-credi-spatial="true" className="mt-8 space-y-4" aria-label="Experiencia espacial del producto">
       <div className="flex items-center gap-2">
         <span className="grid size-10 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Layers3 size={19}/></span>
         <div><h2 className="font-black">Experiencia espacial</h2><p className="text-xs text-[var(--muted)]">Visualización interactiva del producto</p></div>
