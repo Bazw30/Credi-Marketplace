@@ -122,7 +122,7 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
     }
   }
 
-  async function provisionWhip() {
+  async function provisionWhip(rotate = false) {
     if (busy) return
     setBusy(true)
     setMessage('')
@@ -131,12 +131,12 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
       const response = await fetch('/api/live/transport', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, mode: 'obs' }),
+        body: JSON.stringify({ roomId, mode: rotate ? 'obs-rotate' : 'obs' }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'No fue posible crear el ingreso WHIP.')
       setWhip({ url: data.url, streamKey: data.streamKey, ingressId: data.ingressId })
-      setMessage('Ingreso OBS WHIP preparado. La clave se muestra solo al host autenticado y no se guarda en Supabase.')
+      setMessage(rotate ? 'Clave WHIP anterior invalidada. OBS debe reconectarse con la nueva clave.' : 'Ingreso OBS WHIP preparado. La clave se muestra solo al host autenticado y no se guarda en Supabase.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No fue posible preparar OBS WHIP.')
     } finally {
@@ -166,15 +166,15 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
 
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
         <article className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
-          <p className="text-xs font-black">App móvil · WebRTC</p>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">TWCC / control de congestión, simulcast y recuperación ICE automática al cambiar de Wi-Fi a datos móviles.</p>
-          <button type="button" disabled={busy || publishing} onClick={() => void startPublisher('mobile')} className="mt-3 w-full rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-black text-white disabled:opacity-50">Conectar móvil</button>
+          <p className="text-xs font-black">App móvil · WebRTC / TWCC</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Cliente web móvil/PWA para validar WebRTC, TWCC, simulcast y recuperación ICE al cambiar de Wi-Fi a datos móviles. El mismo endpoint entrega tokens al SDK móvil nativo.</p>
+          <button type="button" disabled={busy || publishing} onClick={() => void startPublisher('mobile')} className="mt-3 w-full rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-black text-white disabled:opacity-50">Probar cliente móvil web</button>
         </article>
 
         <article className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
-          <p className="text-xs font-black">PC nativo · Electron</p>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Cliente WebRTC conectado directamente a LiveKit Edge, sin pasar por un Live Input RTMPS de Cloudflare.</p>
-          <button type="button" disabled={busy || publishing} onClick={() => void startPublisher('desktop')} className="mt-3 w-full rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-black text-white disabled:opacity-50">Conectar PC / Electron</button>
+          <p className="text-xs font-black">PC · WebRTC directo / Electron</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Cliente web de escritorio conectado directamente a LiveKit Edge. El contrato de token también sirve para Electron; el binario Electron todavía no está incluido en este repositorio.</p>
+          <button type="button" disabled={busy || publishing} onClick={() => void startPublisher('desktop')} className="mt-3 w-full rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-black text-white disabled:opacity-50">Probar cliente PC web</button>
         </article>
 
         <article className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
@@ -207,7 +207,10 @@ export function LiveKitTransportPanel({ roomId }: { roomId: string }) {
               <button type="button" onClick={() => void copyValue(whip.streamKey, 'Clave WHIP')} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">Copiar</button>
             </div>
           </div>
-          <p className="text-[10px] leading-5 text-[var(--muted)]">En OBS selecciona WHIP como servicio, pega servidor y clave, y habilita la opción de bitrate dinámico / control de congestión de tu versión. No compartas esta clave: puedes regenerar el ingreso si se expone.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] leading-5 text-[var(--muted)]">En OBS selecciona WHIP como servicio, pega servidor y clave, y activa Dynamic Bitrate si tu versión lo admite para WHIP. No compartas esta clave.</p>
+            <button type="button" disabled={busy} onClick={() => void provisionWhip(true)} className="shrink-0 rounded-lg border border-rose-500/30 px-3 py-2 text-[10px] font-black text-rose-700 disabled:opacity-50">Rotar clave WHIP</button>
+          </div>
         </div>
       )}
 
