@@ -54,6 +54,7 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
     let ktx2Loader: any;
     let pmrem: any;
     let environment: any;
+    let floorMesh: any;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobile = window.matchMedia('(max-width: 640px)').matches;
@@ -174,13 +175,29 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
       ktx2Loader.detectSupport(renderer);
       loader.setKTX2Loader(ktx2Loader);
 
+      const disposeObjectTree = (object: any) => {
+        object?.traverse?.((child: any) => {
+          child.geometry?.dispose?.();
+          const materials = Array.isArray(child.material) ? child.material : [child.material];
+          materials.filter(Boolean).forEach((material: any) => {
+            for (const value of Object.values(material)) {
+              if ((value as any)?.isTexture) (value as any).dispose();
+            }
+            material.dispose?.();
+          });
+        });
+      };
+
       loadModel = () => {
         if (modelLoadStarted || disposed) return;
         modelLoadStarted = true;
         loader.load(
         modelUrl,
         (gltf: any) => {
-          if (disposed) return;
+          if (disposed) {
+            disposeObjectTree(gltf.scene);
+            return;
+          }
           loadedRoot = gltf.scene;
           loadedRoot.traverse((child: any) => {
             if (!child.isMesh) return;
@@ -201,14 +218,14 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
           loadedRoot.scale.setScalar(2.15 / maxDimension);
           root.add(loadedRoot);
 
-          const floor = new THREE.Mesh(
+          floorMesh = new THREE.Mesh(
             new THREE.CircleGeometry(1.05, 48),
             new THREE.MeshBasicMaterial({ color: 0x718096, transparent: true, opacity: 0.08, depthWrite: false })
           );
-          floor.rotation.x = -Math.PI / 2;
-          floor.position.y = -1.12;
-          floor.scale.set(1.1, 0.42, 1);
-          scene.add(floor);
+          floorMesh.rotation.x = -Math.PI / 2;
+          floorMesh.position.y = -1.12;
+          floorMesh.scale.set(1.1, 0.42, 1);
+          scene.add(floorMesh);
 
           setLoading(false);
           if (visible && !frame) renderFrame();
@@ -254,18 +271,9 @@ export default function Product3DViewer({ modelUrl, title }: Product3DViewerProp
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('webglcontextlost', onContextLost);
-      if (loadedRoot) {
-        loadedRoot.traverse((child: any) => {
-          child.geometry?.dispose?.();
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          materials.filter(Boolean).forEach((material: any) => {
-            for (const value of Object.values(material)) {
-              if ((value as any)?.isTexture) (value as any).dispose();
-            }
-            material.dispose?.();
-          });
-        });
-      }
+      disposeObjectTree(loadedRoot);
+      floorMesh?.geometry?.dispose?.();
+      floorMesh?.material?.dispose?.();
       environment?.dispose?.();
       pmrem?.dispose?.();
       dracoLoader?.dispose?.();
