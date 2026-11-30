@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   // Browser requests must be same-origin and use the HttpOnly Supabase session.
   // Native iOS/Android/Electron clients authenticate with their Supabase access token.
   const authorization = request.headers.get("authorization");
-  const bearerMatch = authorization?.match(/^Bearer\\s+(.+)$/i) ?? null;
+  const bearerMatch = authorization?.match(/^Bearer\s+(.+)$/i) ?? null;
   const nativeBearer = bearerMatch?.[1]?.trim() ?? null;
 
   if (!nativeBearer && !isSameOrigin(request)) {
