@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabaseServerClient } from '@/lib/database/server';
+import sharp from 'sharp';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -36,6 +37,40 @@ function validImage(value: unknown): value is string {
   if (isCrediImage(value)) return true;
   return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
     && Buffer.byteLength(value, 'utf8') <= 850_000;
+}
+
+async function normalizeImageForMeshy(value: string) {
+  let input: Buffer;
+  if (value.startsWith('data:')) {
+    const encoded = value.slice(value.indexOf(',') + 1);
+    input = Buffer.from(encoded, 'base64');
+  } else {
+    if (!isCrediImage(value)) throw new Error('UNTRUSTED_SOURCE_IMAGE');
+    const response = await fetch(value, {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error('SOURCE_IMAGE_UNAVAILABLE');
+    const contentLength = Number(response.headers.get('content-length') ?? 0);
+    if (contentLength > 20 * 1024 * 1024) throw new Error('IMAGE_TOO_LARGE');
+    input = Buffer.from(await response.arrayBuffer());
+    if (!input.length || input.length > 20 * 1024 * 1024) throw new Error('IMAGE_TOO_LARGE');
+  }
+
+  const encode = (width: number, quality: number) => sharp(input, {
+    failOn: 'error',
+    limitInputPixels: 20_000_000,
+  })
+    .rotate()
+    .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality, mozjpeg: true })
+    .toBuffer();
+
+  let jpeg = await encode(768, 72);
+  if (jpeg.length > 600_000) jpeg = await encode(640, 62);
+  if (!jpeg.length || jpeg.length > 850_000) throw new Error('SPATIAL_IMAGE_TOO_LARGE');
+  return 'data:image/jpeg;base64,' + jpeg.toString('base64');
 }
 
 async function isProductOwner(supabase: Awaited<ReturnType<typeof getDatabaseServerClient>>, productId: string, userId: string) {
@@ -267,9 +302,23 @@ export async function POST(request: NextRequest, context: Context) {
   if (sourceType !== 'photo' && images.length < 2) return fail('La generación multiimagen necesita al menos dos vistas.', 400, 'INVALID_IMAGE_COUNT');
 
   const endpoint = images.length === 1 ? 'image-to-3d' : 'multi-image-to-3d';
+  let normalizedImages: string[];
+  try {
+    normalizedImages = await Promise.all((images as string[]).map(normalizeImageForMeshy));
+  } catch (error) {
+    const code = error instanceof Error ? error.message : 'IMAGE_NORMALIZATION_FAILED';
+    const message = 'No se pudieron preparar las imágenes para generar el modelo 3D. Comprueba los archivos y vuelve a intentarlo.';
+    await supabase.from('product_spatial_assets').insert({
+      product_id: id, owner_id: auth.user.id, asset_type: 'model', source_type: sourceType,
+      status: 'failed', progress: 0, provider: 'meshy',
+      source_media: images.map((image) => typeof image === 'string' && image.startsWith('data:') ? { kind: 'video-frame' } : image),
+      error_message: message,
+    });
+    return fail(message, code === 'IMAGE_TOO_LARGE' || code === 'SPATIAL_IMAGE_TOO_LARGE' ? 413 : 422, code);
+  }
   const payload = images.length === 1
-    ? { image_url: images[0], ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] }
-    : { image_urls: images, ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
+    ? { image_url: normalizedImages[0], ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] }
+    : { image_urls: normalizedImages, ai_model: 'latest', should_texture: true, enable_pbr: true, image_enhancement: true, remove_lighting: true, should_remesh: true, target_polycount: 50_000, target_formats: ['glb'] };
 
   try {
     const created = await meshy('/openapi/v1/' + endpoint, {
