@@ -69,7 +69,7 @@ export default async function HomePage() {
               <span className="inline-flex items-center gap-2"><Building2 className="size-4 text-cyan-200" /> B2B y afiliados</span>
             </div>
           </div>
-          <div className="relative mx-auto mt-2 aspect-[4/3] w-full max-w-[640px] overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_28px_90px_rgba(2,6,23,.48)] sm:mt-0">
+          <div data-credi-spatial="true" className="relative mx-auto mt-2 aspect-[4/3] w-full max-w-[640px] overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_28px_90px_rgba(2,6,23,.48)] sm:mt-0">
             <Image
               src="/visuals/credi-social-network.svg"
               alt="Ilustración del ecosistema social de Credi: publicaciones, comunidad y comercio conectado."
