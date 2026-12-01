@@ -12,6 +12,7 @@ import {
   syncLatestReplay,
 } from '@/lib/cloudflare/stream'
 import { requireApiAccountAccess } from '@/lib/auth/api-account-access'
+import { isLiveKitConfigured } from '@/lib/livekit/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
 
   try {
     if (action === 'provision') {
+      if (!isLiveKitConfigured()) {
+        return errorResponse('Configura LiveKit Cloud en Vercel Preview antes de provisionar un Live Input de Cloudflare.', 503, 'LIVEKIT_NOT_CONFIGURED')
+      }
       if (inputId) {
         const input = await getLiveInput(inputId)
         return NextResponse.json({ success: true, ...credentials(input) }, { headers: { 'Cache-Control': 'no-store' } })
