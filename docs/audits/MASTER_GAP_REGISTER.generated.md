@@ -23,7 +23,7 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Payments, Wallet & Settlement | 14 | 4 | 42 | 38 | 58 | 6 | Finance/Payments owner + Security |
 | Affiliate Growth | 1 | 4 | 36 | 17 | 21 | 2 | Growth product owner |
 | B2B & Negotiation | 11 | 7 | 19 | 12 | 23 | 0 | B2B product owner |
-| Credi LIVE & Chat | 7 | 2 | 33 | 30 | 40 | 2 | Realtime/Media owner |
+| Credi LIVE & Chat | 7 | 2 | 34 | 30 | 43 | 2 | Realtime/Media owner |
 | Social & Marketing | 4 | 4 | 32 | 9 | 24 | 1 | Growth/Trust owner |
 | CREDI INTELLIGENCE | 7 | 2 | 23 | 2 | 24 | 0 | AI governance owner + Platform Engineering |
 | CREDI-CREDIT AI | 1 | 1 | 3 | 1 | 4 | 2 | Credit product owner + Compliance/Legal + Human reviewer |
