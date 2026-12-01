@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   live-preview-e2e:
-    name: Real RTMPS/SRT + webhooks + two viewers + replay
+    name: Browser LiveKit Egress + Cloudflare webhooks + two viewers + replay
     runs-on: [self-hosted, linux, credi-live-preview]
     timeout-minutes: 35
 
