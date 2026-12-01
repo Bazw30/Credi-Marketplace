@@ -19,7 +19,7 @@ type CommissionLedgerEntry = {
   status: 'pending' | 'approved' | 'paid' | 'cancelled' | 'reversed'
 }
 
-type Totals = { sales: number; pendingCommission: number; paidCommission: number; reversedCommission: number }
+type Totals = { sales: number; pendingCommission: number; approvedCommission: number; paidCommission: number; reversedCommission: number }
 
 export async function GET() {
   const supabase = await createClient()
@@ -45,7 +45,7 @@ export async function GET() {
   for (let start = 0; start < maxRows; start += pageSize) {
     const { data, error } = await admin.from('affiliate_commission_ledger')
       .select('order_id,currency,gross_amount,commission_amount,status')
-      .eq('affiliate_id', affiliate.id).order('created_at', { ascending: false })
+      .eq('affiliate_id', affiliate.id).order('created_at', { ascending: false }).order('id', { ascending: true })
       .range(start, start + pageSize - 1)
     if (error) return json({ error: 'COMMISSION_LEDGER_LOOKUP_FAILED' }, 503)
     rows.push(...((data ?? []) as CommissionLedgerEntry[]))
@@ -66,12 +66,13 @@ export async function GET() {
     }
     const currency = String(row.currency ?? '').toUpperCase()
     if (!/^[A-Z]{3}$/.test(currency)) { unpricedEntries += 1; continue }
-    const totals = byCurrency[currency] ??= { sales: 0, pendingCommission: 0, paidCommission: 0, reversedCommission: 0 }
+    const totals = byCurrency[currency] ??= { sales: 0, pendingCommission: 0, approvedCommission: 0, paidCommission: 0, reversedCommission: 0 }
     const gross = Number(row.gross_amount)
     const commission = Number(row.commission_amount)
     if (!Number.isFinite(gross) || !Number.isFinite(commission)) continue
     if (row.status === 'approved' || row.status === 'paid') totals.sales += gross
-    if (row.status === 'pending' || row.status === 'approved') totals.pendingCommission += commission
+    if (row.status === 'pending') totals.pendingCommission += commission
+    if (row.status === 'approved') totals.approvedCommission += commission
     if (row.status === 'paid') totals.paidCommission += commission
     if (row.status === 'reversed') totals.reversedCommission += commission
   }
