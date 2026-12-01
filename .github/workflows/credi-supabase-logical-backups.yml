@@ -1,11 +1,6 @@
 name: Credi Supabase Logical Backups
 
 'on':
-  push:
-    branches:
-      - audit/credi-master-gap-register-20261201
-    paths:
-      - ".github/workflows/credi-supabase-logical-backups.yml"
   workflow_dispatch:
     inputs:
       confirm_backup:
@@ -22,18 +17,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate-workflow:
-    name: Validate backup workflow without database access
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm manual-only backup execution
-        shell: bash
-        run: |
-          echo "Workflow parsed successfully."
-          echo "Push events never connect to Supabase or create backup files."
-          echo "A real export requires workflow_dispatch + confirm_backup=true."
-
   logical-backup:
     name: Export roles, schema and data from both Supabase projects
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true }}
