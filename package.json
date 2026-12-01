@@ -71,7 +71,8 @@
   "overrides": {
     "esbuild": "^0.25.12",
     "source-map-js": "1.2.2",
-    "undici": "8.12.3"
+    "undici": "8.12.3",
+    "cross-spawn": "7.1.0"
   },
   "engines": {
     "node": ">=24.0.0 <25.0.0",
