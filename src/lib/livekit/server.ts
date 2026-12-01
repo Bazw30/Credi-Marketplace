@@ -106,6 +106,7 @@ function createServiceToken(roomName: string) {
   return signToken('credi-live-service', {
     room: roomName,
     roomAdmin: true,
+    roomRecord: true,
   }, 60)
 }
 
