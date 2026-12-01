@@ -33,6 +33,42 @@ age-keygen -y credi-backup-key.txt
 
 El segundo comando imprime el destinatario público `age1...`; guárdalo como variable GitHub `CREDI_BACKUP_AGE_RECIPIENT`. Protege la clave privada `credi-backup-key.txt` fuera del repositorio y conserva una copia segura offline. Sin la clave privada correspondiente no será posible descifrar los artefactos.
 
+## Alternativa local para Windows
+
+El repositorio incluye `scripts/backup-supabase.ps1`. Esta alternativa no depende de que el workflow esté en la rama predeterminada de GitHub.
+
+Requisitos: PowerShell 7 recomendado, Supabase CLI v2, Docker Desktop, Age y conectividad de red hacia ambos endpoints Session Pooler.
+
+1. Genera y conserva una clave Age privada fuera del repositorio:
+
+```powershell
+age-keygen -o "$HOME\credi-backup-key.txt"
+age-keygen -y "$HOME\credi-backup-key.txt"
+```
+
+2. Ejecuta el script desde la raíz del repositorio y suministra únicamente el destinatario público:
+
+```powershell
+.\scripts\backup-supabase.ps1 -AgeRecipient "age1..." -OutputDirectory "D:\CrediBackups"
+```
+
+3. El script pedirá ambas URL PostgreSQL en entradas ocultas, generará los seis archivos SQL, verificará las sumas internas, empaquetará cada proyecto y cifrará cada archivo con Age. El directorio final conserva solo archivos cifrados y el manifiesto SHA-256 de los artefactos.
+
+**Precaución:** la entrada de la URL se oculta en pantalla y no se escribe en el repositorio, pero Supabase CLI recibe la URL como argumento de proceso. Ejecuta el script solo en un ordenador privado y de confianza; no en un servidor compartido ni durante una sesión grabada. No pegues la URL en comandos guardados ni en Issues/PRs.
+
+Para descifrar un artefacto con la clave privada custodiada por el propietario:
+
+```powershell
+age --decrypt --identity "$HOME\credi-backup-key.txt" --output ".\credi-production.zip" ".\credi-production-<fecha>.zip.age"
+Expand-Archive -LiteralPath ".\credi-production.zip" -DestinationPath ".\credi-production" -Force
+Get-Content ".\credi-production\SHA256SUMS"
+Get-FileHash -Algorithm SHA256 ".\credi-production\roles.sql"
+Get-FileHash -Algorithm SHA256 ".\credi-production\schema.sql"
+Get-FileHash -Algorithm SHA256 ".\credi-production\data.sql"
+```
+
+Compara los hashes con las entradas del fichero `SHA256SUMS`; repite el procedimiento para Preview. No aceptes el respaldo hasta verificar los seis ficheros.
+
 ## Ejecutar los respaldos
 
 1. Abrir Actions → **Credi Supabase Logical Backups**.
