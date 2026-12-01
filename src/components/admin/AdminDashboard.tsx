@@ -9,6 +9,7 @@ const cards = [
   { href: '/admin/payments', title: 'Pagos', description: 'Revisa estados de pago.' },
   { href: '/admin/ecosystem', title: 'Estado del ecosistema', description: 'Consulta el avance verificable de respaldos, Supabase, CI, pagos, LIVE, privacidad y despliegues.' },
   { href: '/admin/quality', title: 'Atención y calidad', description: 'Centraliza casos, recomendaciones, incidencias técnicas y supervisión de calidad.' },
+  { href: '/admin/ecosystem-readiness', title: 'Certificación del ecosistema', description: 'Consulta respaldos, divergencia Supabase, CI y recorridos financieros y LIVE.' },
 ];
 
 export default function AdminDashboard() {
