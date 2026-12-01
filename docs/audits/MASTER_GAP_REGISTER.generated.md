@@ -6,12 +6,12 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 |---|---:|
 | API Route Handlers | 89 |
 | Páginas App Router | 107 |
-| Migraciones SQL locales | 266 |
-| Archivos de prueba detectados | 50 |
+| Migraciones SQL locales | 267 |
+| Archivos de prueba detectados | 51 |
 | Componentes UI | 76 |
 | Servicios / librerías / configuración / Edge Functions | 164 |
 | Workflows CI/CD | 12 |
-| Filas del registro CSV | 914 |
+| Filas del registro CSV | 916 |
 
 ## Relación por dominio
 
@@ -39,7 +39,7 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Jobs & Services | 0 | 3 | 3 | 2 | 2 | 0 | Services product owner |
 | Notifications & Support | 0 | 1 | 0 | 0 | 2 | 0 | Customer operations owner |
 | Observability & Security | 2 | 0 | 6 | 6 | 11 | 1 | Security/SRE owner |
-| Platform / Shared | 11 | 42 | 19 | 11 | 58 | 24 | Platform Engineering |
+| Platform / Shared | 11 | 42 | 19 | 11 | 59 | 25 | Platform Engineering |
 
 ## Límites del análisis
 
