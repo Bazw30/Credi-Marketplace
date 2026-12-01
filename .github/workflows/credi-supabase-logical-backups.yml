@@ -1,0 +1,153 @@
+name: Credi Supabase Logical Backups
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_backup:
+        description: "Confirmar exportación lógica cifrada de Producción y Preview"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credi-supabase-logical-backups
+  cancel-in-progress: false
+
+jobs:
+  logical-backup:
+    name: Export roles, schema and data from both Supabase projects
+    if: inputs.confirm_backup == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUPABASE_PRODUCTION_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+      SUPABASE_PREVIEW_DB_URL: ${{ secrets.SUPABASE_PREVIEW_DB_URL }}
+      CREDI_BACKUP_AGE_RECIPIENT: ${{ vars.CREDI_BACKUP_AGE_RECIPIENT }}
+      BACKUP_WORKDIR: ${{ runner.temp }}/credi-supabase-backup
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: "^2"
+
+      - name: Install age encryption utility
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age
+          age --version
+          supabase --version
+
+      - name: Validate backup credentials and encryption recipient
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_PRODUCTION_DB_URL:?Missing GitHub secret SUPABASE_PRODUCTION_DB_URL}"
+          : "${SUPABASE_PREVIEW_DB_URL:?Missing GitHub secret SUPABASE_PREVIEW_DB_URL}"
+          : "${CREDI_BACKUP_AGE_RECIPIENT:?Missing GitHub variable CREDI_BACKUP_AGE_RECIPIENT}"
+          if [[ "$CREDI_BACKUP_AGE_RECIPIENT" != age1* ]]; then
+            echo "::error::CREDI_BACKUP_AGE_RECIPIENT must be an age public recipient (age1...)."
+            exit 1
+          fi
+          case "$SUPABASE_PRODUCTION_DB_URL" in
+            *".pooler.supabase.com"*) ;;
+            *) echo "::warning::Production DB URL is not the Session Pooler host. GitHub-hosted runners may not reach direct IPv6 endpoints." ;;
+          esac
+          case "$SUPABASE_PREVIEW_DB_URL" in
+            *".pooler.supabase.com"*) ;;
+            *) echo "::warning::Preview DB URL is not the Session Pooler host. GitHub-hosted runners may not reach direct IPv6 endpoints." ;;
+          esac
+
+      - name: Dump both projects and encrypt the logical backups
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$BACKUP_WORKDIR/encrypted"
+
+          backup_project() {
+            local label="$1"
+            local project_ref="$2"
+            local db_url="$3"
+            local output="$BACKUP_WORKDIR/$label"
+            mkdir -p "$output"
+
+            echo "Creating logical roles dump for $label ($project_ref)"
+            supabase db dump --db-url "$db_url" --file "$output/roles.sql" --role-only
+
+            echo "Creating logical schema dump for $label ($project_ref)"
+            supabase db dump --db-url "$db_url" --file "$output/schema.sql"
+
+            echo "Creating logical data dump for $label ($project_ref)"
+            supabase db dump --db-url "$db_url" --file "$output/data.sql" --data-only --use-copy \
+              --exclude "storage.buckets_vectors" \
+              --exclude "storage.vector_indexes"
+
+            for file in roles.sql schema.sql data.sql; do
+              if [[ ! -s "$output/$file" ]]; then
+                echo "::error::Backup file missing or empty: $label/$file"
+                exit 1
+              fi
+            done
+
+            (
+              cd "$output"
+              sha256sum roles.sql schema.sql data.sql > SHA256SUMS
+              sha256sum --check SHA256SUMS
+              {
+                echo "project_label=$label"
+                echo "project_ref=$project_ref"
+                echo "generated_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+                echo "supabase_cli=$(supabase --version)"
+                echo "backup_type=logical"
+                echo "files=roles.sql,schema.sql,data.sql"
+                echo "storage_object_bytes=NOT_INCLUDED"
+              } > BACKUP-MANIFEST.txt
+            )
+
+            local archive="$BACKUP_WORKDIR/$label.tar.gz"
+            tar -C "$output" -czf "$archive" roles.sql schema.sql data.sql SHA256SUMS BACKUP-MANIFEST.txt
+
+            age --recipient "$CREDI_BACKUP_AGE_RECIPIENT" \
+              --output "$BACKUP_WORKDIR/encrypted/credi-$label-$GITHUB_RUN_ID.tar.gz.age" \
+              "$archive"
+
+            test -s "$BACKUP_WORKDIR/encrypted/credi-$label-$GITHUB_RUN_ID.tar.gz.age"
+            rm -f "$archive"
+            rm -rf "$output"
+            echo "Encrypted logical backup ready: $label"
+          }
+
+          backup_project "production" "fusnmvmveqdzmzohhlzm" "$SUPABASE_PRODUCTION_DB_URL"
+          backup_project "preview" "yjxybhpubxhblfyfzlmk" "$SUPABASE_PREVIEW_DB_URL"
+
+          (
+            cd "$BACKUP_WORKDIR/encrypted"
+            sha256sum ./*.age > SHA256SUMS-ENCRYPTED
+            sha256sum --check SHA256SUMS-ENCRYPTED
+          )
+
+      - name: Upload encrypted backups only
+        uses: actions/upload-artifact@v4
+        with:
+          name: credi-supabase-encrypted-backups-${{ github.run_id }}
+          path: ${{ runner.temp }}/credi-supabase-backup/encrypted/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove plaintext and temporary backup material
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if [[ -n "${BACKUP_WORKDIR:-}" ]]; then
+            rm -rf "$BACKUP_WORKDIR"
+          fi
