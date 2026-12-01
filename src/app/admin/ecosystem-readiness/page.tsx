@@ -69,6 +69,14 @@ const gates: Gate[] = [
     acceptance: "Host y espectadores reales de prueba; token/ingest/playback; chat; webhooks firmados; replay; recuperación y logs.",
   },
   {
+    id: "security",
+    title: "Permisos y funciones privilegiadas",
+    area: "RLS · SECURITY DEFINER · RPC · Auth",
+    state: "in_progress",
+    evidence: "El linter señala 6 funciones SECURITY DEFINER ejecutables por authenticated en Producción y 19 en Preview. Producción también reporta Leaked Password Protection deshabilitado.",
+    acceptance: "Revisar cada función, confirmar auth.uid/ownership/validación/rate limit, ACL efectiva, propósito público y mitigación aprobada por entorno.",
+  },
+  {
     id: "privacy",
     title: "Privacidad y controles de datos",
     area: "IP · bitácora · rate limit · RLS · RPC",
