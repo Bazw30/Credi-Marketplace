@@ -14,17 +14,19 @@
 2. Foto: petición asíncrona Meshy Image-to-3D con el selector de modelo documentado `latest`, GLB, texturas PBR, limpieza de iluminación de origen y remallado para web.
 3. Varias vistas: Meshy Multi-Image-to-3D; hasta cuatro vistas de un mismo objeto.
 4. Vídeo: se extraen cuatro fotogramas JPEG en el navegador y se envían como vistas múltiples. El vídeo debe mostrar el objeto desde distintos ángulos; no se envía un MP4 directamente al servicio 3D.
-5. Profundidad: Depth Anything V2 produce un mapa PNG relativo. El mapa se guarda en Supabase y se aplica con un shader de paralaje.
+5. Texto: Meshy Text-to-3D crea una malla preliminar mediante `POST /openapi/v2/text-to-3d` con `mode: "preview"`, `prompt`, `should_remesh: false` y salida GLB. Credi registra el ID y consulta la tarea de forma asíncrona.
+6. Refinamiento: cuando la vista preliminar termina, solo el propietario puede solicitar `mode: "refine"` con `preview_task_id`, `enable_pbr: true` y salida GLB. El estado intermedio `text-refine-creating` evita que solicitudes simultáneas creen dos refinamientos para la misma vista.
+7. Profundidad: Depth Anything V2 produce un mapa PNG relativo. El mapa se guarda en Supabase y se aplica con un shader de paralaje.
 
 ## Variables de entorno
-- `MESHY_API_KEY`: secreto de servidor para generar modelos. No se expone al navegador.
+- `MESHY_API_KEY`: secreto de servidor para generar modelos. No se expone al navegador. Credi requiere la misma clave para Image-to-3D y Text-to-3D; el flujo textual usa el endpoint oficial `/openapi/v2/text-to-3d`.
 - `CREDI_DEPTH_PROVIDER_URL`: HTTPS del servicio `credi-depth-estimator`, terminado en `/depth`.
 - `CREDI_DEPTH_PROVIDER_TOKEN`: secreto compartido entre Next.js y el estimador.
 - `DEPTH_SERVICE_TOKEN`: mismo secreto, solo en el despliegue privado del estimador.
 - `DEPTH_MODEL_ID`: opcional; por defecto Depth Anything V2 Small.
 
 ## Configuración de Supabase
-Aplicar `supabase/migrations/20261130123250_credi_spatial_assets.sql` en Preview antes de probar. Esta migración crea el registro de activos, RLS de vendedor y bucket público de visualización con permisos de escritura acotados por carpeta de usuario. Desplegar además la Edge Function `media-upload` modificada.
+Aplicar primero `supabase/migrations/20261130123250_credi_spatial_assets.sql` en un entorno aislado con respaldo verificado. La migración de texto `supabase/migrations/20261201110000_credi_spatial_text_to_3d.sql` amplía el origen de los activos para registrar preview, refinamiento y su estado de reserva. No aplicar migraciones remotas sin cerrar el respaldo y reconciliar la historia de Supabase. Desplegar además la Edge Function `media-upload` modificada.
 
 ## Seguridad
 - Solo el propietario/vendedor del producto puede iniciar generación o adjuntar GLB.
@@ -35,7 +37,8 @@ Aplicar `supabase/migrations/20261130123250_credi_spatial_assets.sql` en Preview
 ## Límites
 - Una sola foto puede inferir la parte no visible del objeto; la geometría no es una medición ni una réplica certificada. Para modelos fieles se recomienda capturar varias vistas bien iluminadas.
 - Los mapas monoculares son profundidad relativa, no profundidad métrica.
-- La tarea Meshy usa créditos/plan del proveedor. El vendedor debe activar esa opción conscientemente.
+- Las tareas Meshy usan los créditos y límites del plan del proveedor. El vendedor debe activar la generación desde texto o imágenes conscientemente; el refinamiento PBR es una segunda tarea y puede consumir créditos adicionales.
+- `art_style` no se envía desde Credi: la documentación actual de Text-to-3D centra la solicitud en `mode`, `prompt` y los parámetros de modelo compatibles.
 - El estimador es un contenedor que se debe desplegar en un servicio compatible con HTTPS y memoria suficiente. El modelo se precarga antes de que el servicio declare estado saludable. El Dockerfile está en `services/credi-depth-estimator`.
 - El acceso real a Meshy y al estimador no se puede certificar hasta introducir los secretos en Vercel Preview y desplegar el estimador.
 
