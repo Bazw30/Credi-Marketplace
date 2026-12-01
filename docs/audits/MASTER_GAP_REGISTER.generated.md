@@ -11,7 +11,7 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Componentes UI | 76 |
 | Servicios / librerías / configuración / Edge Functions | 163 |
 | Workflows CI/CD | 11 |
-| Filas del registro CSV | 882 |
+| Filas del registro CSV | 883 |
 
 ## Relación por dominio
 
