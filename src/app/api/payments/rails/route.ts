@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { POST as canonicalCheckout } from '@/app/api/checkout/route'
 import { createClient } from '@/lib/supabase/server'
 import { createStripeCheckoutSession } from '@/lib/payments/stripe'
 import { createCoinbaseCheckout } from '@/lib/payments/coinbase-business'
@@ -19,6 +20,24 @@ export async function POST(request: Request) {
   const method = normalizePaymentMethod(body.method_type)
   const orderId = typeof body.order_id === 'string' ? body.order_id.trim() : ''
   if (!orderId) return json({ error: 'ORDER_ID_REQUIRED' }, 400)
+
+  // Keep the Stripe rail on the same canonical checkout implementation.
+  // This route remains the adapter for non-Stripe payment methods.
+  if (method === 'stripe') {
+    const headers = new Headers(request.headers)
+    headers.set('content-type', 'application/json')
+    const suppliedKey = typeof body.idempotency_key === 'string' ? body.idempotency_key.trim() : ''
+    if (suppliedKey) headers.set('Idempotency-Key', suppliedKey)
+    return canonicalCheckout(new Request(request.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        order_id: orderId,
+        payment_method: 'stripe',
+        region: typeof body.region === 'string' ? body.region : 'GLOBAL',
+      }),
+    }))
+  }
 
   try {
     const order = await getPayableOrder(supabase, orderId, user.id)
