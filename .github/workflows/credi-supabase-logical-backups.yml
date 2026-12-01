@@ -1,12 +1,6 @@
 name: Credi Supabase Logical Backups
-run-name: Supabase logical backup review (${{ github.event_name }})
 
-on:
-  push:
-    branches:
-      - audit/credi-master-gap-register-20261201
-    paths:
-      - ".github/workflows/credi-supabase-logical-backups.yml"
+'on':
   workflow_dispatch:
     inputs:
       confirm_backup:
@@ -25,7 +19,7 @@ concurrency:
 jobs:
   logical-backup:
     name: Export roles, schema and data from both Supabase projects
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -35,6 +29,13 @@ jobs:
       BACKUP_WORKDIR: ${{ runner.temp }}/credi-supabase-backup
 
     steps:
+      - name: Require explicit backup confirmation
+        if: inputs.confirm_backup != true
+        shell: bash
+        run: |
+          echo "::error::Backup not started. Re-run manually and enable confirm_backup after configuring secrets and the Age recipient."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v5
 
