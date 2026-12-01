@@ -81,16 +81,16 @@ const gates: Gate[] = [
     title: "Permisos y funciones privilegiadas",
     area: "RLS · SECURITY DEFINER · RPC · Auth",
     state: "in_progress",
-    evidence: "El linter señala 6 funciones SECURITY DEFINER ejecutables por authenticated en Producción y 19 en Preview. Producción también reporta Leaked Password Protection deshabilitado.",
-    acceptance: "Revisar cada función, confirmar auth.uid/ownership/validación/rate limit, ACL efectiva, propósito público y mitigación aprobada por entorno.",
+    evidence: "El catálogo confirma 6 funciones SECURITY DEFINER públicas ejecutables por authenticated en Producción y 19 en Preview; ninguna permite EXECUTE anónimo. Son 6 compartidas y 13 adicionales en Preview. Producción señala Leaked Password Protection deshabilitado. Se han añadido correcciones locales a KYC, wallet transfer, chat B2B y límites de grupos.",
+    acceptance: "Revisar todos los cuerpos y consumidores; pasar pruebas negativas con dos usuarios; validar ACL/search_path y ejecutar migraciones correctivas solo tras backup/restore test."
   },
   {
     id: "privacy",
     title: "Privacidad y controles de datos",
     area: "IP · bitácora · rate limit · RLS · RPC",
     state: "in_progress",
-    evidence: "El cambio HMAC y la migración de eliminación de IP están en esta rama; no se han aplicado en los proyectos remotos.",
-    acceptance: "Configurar secreto HMAC, restaurar backup, aplicar en staging, comprobar ausencia de IP sin procesar y permisos efectivos.",
+    evidence: "La huella HMAC, la migración para retirar IP histórica y el hardening de auditoría están en la rama; también se corrigió la validación NULL del helper KYC. Nada está aplicado en remoto.",
+    acceptance: "Configurar secreto HMAC, restaurar backup, aplicar en entorno aislado, comprobar ausencia de IP en audit/rate-limit y probar RLS/ACL/Storage con dos identidades."
   },
 ];
 
@@ -213,6 +213,8 @@ export default async function EcosystemReadinessPage() {
           <a className="font-semibold text-primary underline underline-offset-4" href="https://github.com/jhonbaza403/Credi-Marketplace-Afiliados-/blob/audit/credi-master-gap-register-20261201/docs/audits/MASTER_GAP_REGISTER.csv" target="_blank" rel="noreferrer">CSV de rutas y objetos</a>
           <a className="font-semibold text-primary underline underline-offset-4" href="https://github.com/jhonbaza403/Credi-Marketplace-Afiliados-/blob/audit/credi-master-gap-register-20261201/docs/audits/SUPABASE_MIGRATION_DRIFT_2026-12-01.csv" target="_blank" rel="noreferrer">Matriz de divergencia Supabase</a>
           <a className="font-semibold text-primary underline underline-offset-4" href="https://github.com/jhonbaza403/Credi-Marketplace-Afiliados-/blob/audit/credi-master-gap-register-20261201/docs/operations/SUPABASE_BACKUP_AND_DRIFT_RUNBOOK.md" target="_blank" rel="noreferrer">Procedimiento de respaldos</a>
+          <a className="font-semibold text-primary underline underline-offset-4" href="https://github.com/jhonbaza403/Credi-Marketplace-Afiliados-/blob/audit/credi-master-gap-register-20261201/docs/operations/SUPABASE_MIGRATION_RECONCILIATION.md" target="_blank" rel="noreferrer">Reconciliación Supabase</a>
+          <a className="font-semibold text-primary underline underline-offset-4" href="https://github.com/jhonbaza403/Credi-Marketplace-Afiliados-/blob/audit/credi-master-gap-register-20261201/docs/operations/SUPABASE_SECURITY_DEFINER_REVIEW.md" target="_blank" rel="noreferrer">Revisión RPC privilegiadas</a>
           <Link className="font-semibold text-primary underline underline-offset-4" href="/admin">Volver a Administración</Link>
         </div>
       </section>
