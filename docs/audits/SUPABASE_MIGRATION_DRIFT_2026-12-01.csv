@@ -264,3 +264,5 @@ version,production,preview,local_file,classification,migration_name,local_path
 "20261201130000","NO","NO","YES","LOCAL_ONLY","credi_credit_business_intake_human_review","supabase/migrations/20261201130000_credi_credit_business_intake_human_review.sql"
 "20261201140000","NO","NO","YES","LOCAL_ONLY","remove_raw_ip_from_audit_and_rate_limits","supabase/migrations/20261201140000_remove_raw_ip_from_audit_and_rate_limits.sql"
 "20261201150000","NO","NO","YES","LOCAL_ONLY","credi_spatial_assets_anon_acl_hardening","supabase/migrations/20261201150000_credi_spatial_assets_anon_acl_hardening.sql"
+"20261201160000","NO","NO","YES","LOCAL_ONLY","credi_kyc_reject_null_payloads","supabase/migrations/20261201160000_credi_kyc_reject_null_payloads.sql"
+"20261201170000","NO","NO","YES","LOCAL_ONLY","credi_privileged_rpc_input_and_abuse_hardening","supabase/migrations/20261201170000_credi_privileged_rpc_input_and_abuse_hardening.sql"
