@@ -149,7 +149,7 @@ export function cloudflareRtmpsDestination(input: {
     throw new Error('CLOUDFLARE_RTMPS_INVALID')
   }
 
-  if (parsed.protocol !== 'rtmps:' || !parsed.hostname.endsWith('cloudflare.com')) {
+  if (parsed.protocol !== 'rtmps:' || !(parsed.hostname === 'cloudflare.com' || parsed.hostname.endsWith('.cloudflare.com'))) {
     throw new Error('CLOUDFLARE_RTMPS_UNTRUSTED')
   }
 
