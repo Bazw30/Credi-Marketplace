@@ -239,9 +239,9 @@ export default function LivePage(){
       if(!response.ok)throw new Error(data.error||'No fue posible crear el LIVE.')
       setMessage(
         scheduledAt
-          ? 'LIVE programado. Antes de la hora de inicio, verifica el estado de Cloudflare Stream en este panel y prepara un codificador RTMPS o SRT.'
+          ? 'LIVE programado. Antes de la hora de inicio, verifica que LiveKit Cloud y Cloudflare Stream estén disponibles desde este panel.'
           : data.transport
-            ? 'Sala preparada. Todavía no está transmitiendo: inicia tu codificador con RTMPS o SRT; Credi marcará LIVE al confirmar la señal.'
+            ? 'Sala preparada. Inicia la emisión desde Credi LIVE con cámara y micrófono; Credi la marcará LIVE cuando Cloudflare confirme la señal recibida desde LiveKit Egress.'
             : 'No hay transporte de transmisión disponible. Configura Cloudflare Stream en Vercel antes de intentar transmitir.'
       )
       setTitle('Nueva sesión Credi LIVE');setDescription('');setScheduledAt('')
