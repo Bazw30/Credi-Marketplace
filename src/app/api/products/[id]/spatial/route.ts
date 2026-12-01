@@ -277,7 +277,7 @@ export async function POST(request: NextRequest, context: Context) {
 
   if (body.action === 'text-model') {
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-    if (prompt.length < 3 || prompt.length > 800) {
+    if (prompt.length < 3 || prompt.length > 600) {
       return fail('Describe el modelo con entre 3 y 800 caracteres.', 400, 'INVALID_TEXT_PROMPT');
     }
 
@@ -290,6 +290,7 @@ export async function POST(request: NextRequest, context: Context) {
           prompt,
           ai_model: 'latest',
           should_remesh: false,
+          moderation: true,
           target_formats: ['glb'],
         }),
       });
