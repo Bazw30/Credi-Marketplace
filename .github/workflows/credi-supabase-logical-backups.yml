@@ -1,6 +1,12 @@
 name: Credi Supabase Logical Backups
+run-name: Supabase logical backup review (${{ github.event_name }})
 
 on:
+  push:
+    branches:
+      - audit/credi-master-gap-register-20261201
+    paths:
+      - ".github/workflows/credi-supabase-logical-backups.yml"
   workflow_dispatch:
     inputs:
       confirm_backup:
@@ -19,7 +25,7 @@ concurrency:
 jobs:
   logical-backup:
     name: Export roles, schema and data from both Supabase projects
-    if: inputs.confirm_backup == true
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
