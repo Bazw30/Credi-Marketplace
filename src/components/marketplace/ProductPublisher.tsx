@@ -79,7 +79,7 @@ export default function ProductPublisher() {
     if (videos.length > 1) return setMessage("Puedes asociar como máximo un vídeo principal.")
     if (models.length > 1) return setMessage("Puedes asociar como máximo un modelo GLB principal.")
     if (generateModel3D && generateTextModel) return setMessage("Selecciona una sola vía de generación 3D por publicación: fotografías/vídeo o descripción de texto.")
-    if (generateTextModel && (textModelPrompt.trim().length < 3 || textModelPrompt.trim().length > 800)) return setMessage("La descripción para generar el modelo 3D debe tener entre 3 y 800 caracteres.")
+    if (generateTextModel && (textModelPrompt.trim().length < 3 || textModelPrompt.trim().length > 600)) return setMessage("La descripción para generar el modelo 3D debe tener entre 3 y 600 caracteres.")
     if (!Object.values(channels).some(Boolean)) return setMessage("Activa al menos un canal comercial.")
 
     setPublishing(true)
@@ -275,12 +275,12 @@ export default function ProductPublisher() {
                       onChange={(event) => setTextModelPrompt(event.target.value)}
                       rows={4}
                       minLength={3}
-                      maxLength={800}
+                      maxLength={600}
                       required={generateTextModel}
                       placeholder="Ej. Un objeto fantástico con cuerpo, materiales, colores, proporciones y detalles visibles…"
                       className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm font-normal text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
                     />
-                    <span className="mt-1 block text-right text-[10px] font-normal text-[var(--muted)]">{textModelPrompt.length} / 800</span>
+                    <span className="mt-1 block text-right text-[10px] font-normal text-[var(--muted)]">{textModelPrompt.length} / 600</span>
                   </label>
                 )}
                 <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
