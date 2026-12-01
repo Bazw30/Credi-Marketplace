@@ -5,6 +5,7 @@ import { distributedRateLimit } from '@/lib/security/rate-limit'
 import { getRequestIp } from '@/lib/security/auth'
 import { isSameOrigin } from '@/lib/security/csrf'
 import { cloudflareStreamFailure, createLiveInput, isCloudflareConfigured, setLiveInputEnabled, syncLatestReplay } from '@/lib/cloudflare/stream'
+import { isLiveKitConfigured, liveKitRoomName, stopCloudflareEgress } from '@/lib/livekit/server'
 import { requireApiAccountAccess } from '@/lib/auth/api-account-access'
 
 export const runtime = 'nodejs'
@@ -71,11 +72,11 @@ export async function POST(request:Request) {
 
     // A camera preview is not a broadcast. Immediate LIVE sessions require a real
     // server-side transport; never publish a room as live without one.
-    if(!isScheduled && !isCloudflareConfigured()) {
+    if(!isScheduled && (!isCloudflareConfigured() || !isLiveKitConfigured())) {
       return errorResponse(
-        'La transmisión LIVE no está habilitada todavía: configura CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en Vercel. No se creó una sala falsa.',
+        'La emisión LIVE requiere LiveKit Cloud y Cloudflare Stream. Configura LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET y las credenciales de Cloudflare en Vercel Preview. No se creó una sala falsa.',
         503,
-        'CLOUDFLARE_STREAM_NOT_CONFIGURED'
+        'LIVE_MEDIA_TRANSPORT_NOT_CONFIGURED'
       )
     }
     const status='scheduled'
@@ -83,20 +84,42 @@ export async function POST(request:Request) {
     const {data:room,error}=await supabase.from('chat_live_rooms').insert({
       host_user_id:user.id,title:p.title,description:p.description,status,
       scheduled_at:scheduledAt?.toISOString()??null,started_at:null,
-      cover_media:p.coverMedia,stream_provider:isCloudflareConfigured()?'cloudflare_stream':'external',
+      cover_media:p.coverMedia,stream_provider:(isCloudflareConfigured() && isLiveKitConfigured())?'cloudflare_stream':'external',
       settings:{q_and_a:true,comments:true,record_replay:true,product_pinning:true,moderation:true,reactions:true,guest_stage:true},
-      metadata:{module:'CREDI-LIVE',version:'2.3',request_id:requestId,transport_state:isCloudflareConfigured()?'provisioning':'not_configured'}
+      metadata:{
+        module:'CREDI-LIVE',
+        version:'3.0',
+        request_id:requestId,
+        transport:'livekit-cloudflare-stream',
+        transport_state:(isCloudflareConfigured() && isLiveKitConfigured())?'provisioning':'not_configured',
+        ...(isLiveKitConfigured()?{livekit_room_name:liveKitRoomName(crypto.randomUUID())}:{})
+      }
     }).select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
 
     if(error||!room){console.error('[live:'+requestId+'] create failed',error);return errorResponse('No fue posible crear la sesión LIVE.',500,'LIVE_ROOM_CREATE_FAILED')}
-    let transport:null|{inputId:string;rtmps:{url:string;streamKey:string}|null;srt:{url:string;streamId:string;passphrase:string}|null;playback:{hls?:string;dash?:string}|null;webRTC:{url:string}|null;webRTCPlayback:{url:string}|null;status?:string|null;enabled?:boolean}=null
-    if(isCloudflareConfigured()){
+    const transportConfigured = isCloudflareConfigured() && isLiveKitConfigured()
+    let transport:null|{inputId:string;playback:{hls?:string;dash?:string}|null;status?:string|null;enabled?:boolean}=null
+    if(transportConfigured){
       try{
         const input=await createLiveInput(room.id,room.title)
-        const metadata={module:'CREDI-LIVE',version:'2.4',request_id:requestId,cloudflare_live_input_id:input.uid,cloudflare_hls_url:input.playback?.hls||null,cloudflare_dash_url:input.playback?.dash||null,cloudflare_input_created_at:new Date().toISOString(),cloudflare_srt_ingest_available:Boolean(input.srt?.url),transport:'cloudflare-stream-rtmps-srt',transport_version:'2026-10',transport_state:'provisioned',cloudflare_recording_mode:input.recording?.mode||'automatic'}
+        const metadata={
+          module:'CREDI-LIVE',
+          version:'3.0',
+          request_id:requestId,
+          cloudflare_live_input_id:input.uid,
+          cloudflare_hls_url:input.playback?.hls||null,
+          cloudflare_dash_url:input.playback?.dash||null,
+          cloudflare_input_created_at:new Date().toISOString(),
+          livekit_room_name:liveKitRoomName(room.id),
+          livekit_provider:'livekit_cloud',
+          transport:'livekit-cloudflare-stream',
+          transport_version:'2026-12',
+          transport_state:'provisioned',
+          cloudflare_recording_mode:input.recording?.mode||'automatic'
+        }
         const {data:linked,error:linkError}=await supabase.from('chat_live_rooms').update({metadata,playback_url:input.playback?.hls||null,stream_provider:'cloudflare_stream'}).eq('id',room.id).select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
         if(linkError||!linked) throw new Error('LIVE_TRANSPORT_LINK_FAILED')
-        transport={inputId:input.uid,rtmps:input.rtmps||null,srt:input.srt||null,playback:input.playback||null,webRTC:input.webRTC||null,webRTCPlayback:input.webRTCPlayback||null,status:input.status||null,enabled:input.enabled}
+        transport={inputId:input.uid,playback:input.playback||null,status:input.status||null,enabled:input.enabled}
         return NextResponse.json({success:true,room:linked,transport},{status:201,headers:{'Cache-Control':'no-store'}})
       }catch(error){
         console.error('[live:'+requestId+'] cloudflare provisioning failed',error)
@@ -140,11 +163,22 @@ export async function PATCH(request:Request) {
     if(!isCloudflareConfigured() || transportRoom?.stream_provider!=='cloudflare_stream' || typeof metadata.cloudflare_live_input_id!=='string') {
       return errorResponse('No se puede iniciar LIVE todavía: falta provisionar el transporte de transmisión. Configura Cloudflare Stream en Vercel y vuelve a preparar la sala.',503,'LIVE_TRANSPORT_NOT_READY')
     }
-    return errorResponse('La sala está preparada. Inicia la señal desde tu codificador RTMPS o SRT; Credi marcará LIVE cuando Cloudflare confirme la conexión.',409,'LIVE_WAITING_FOR_ENCODER')
+    return errorResponse('La sala está preparada. Inicia la emisión desde Credi LIVE: el navegador publica cámara y micrófono en LiveKit y LiveKit Egress entrega la señal a Cloudflare Stream.',409,'LIVEKIT_PUBLISH_REQUIRED')
   } else if(p.action==='end'){
     const metadata=(existing.metadata&&typeof existing.metadata==='object'?existing.metadata:{}) as Record<string,unknown>
     const inputId=typeof metadata.cloudflare_live_input_id==='string'?metadata.cloudflare_live_input_id:null
     if(existing.stream_provider==='cloudflare_stream'&&inputId){
+      const livekitRoom = typeof metadata.livekit_room_name==='string' ? metadata.livekit_room_name : liveKitRoomName(existing.id)
+      const livekitEgressId = typeof metadata.livekit_egress_id==='string' ? metadata.livekit_egress_id : null
+      if(livekitEgressId && isLiveKitConfigured() && !['stopped','ended','failed'].includes(String(metadata.livekit_egress_state||'').toLowerCase())){
+        try{
+          await stopCloudflareEgress(livekitRoom,livekitEgressId)
+          metadata.livekit_egress_state='stopped'
+          metadata.livekit_egress_stopped_at=new Date().toISOString()
+        }catch{
+          return errorResponse('No se pudo detener la salida LiveKit Egress. La sesión permanece abierta hasta confirmar el cierre del transporte.',502,'LIVEKIT_EGRESS_END_FAILED')
+        }
+      }
       try{
         await setLiveInputEnabled(inputId,false)
       }catch{
