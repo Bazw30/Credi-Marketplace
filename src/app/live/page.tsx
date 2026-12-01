@@ -298,7 +298,7 @@ export default function LivePage(){
               <h1 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">Studio LIVE pensado para vender, conversar y medir.</h1>
               <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-200 sm:text-base">Programa eventos, prepara cámara y micrófono, organiza productos, fija ofertas y controla la experiencia desde Credi.</p>
             </div>
-            <button type="button" onClick={()=>void startPublisher()} disabled={!selected||publisherBusy||(!livekitReady&&!publisherConnected)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50">{publisherConnected?<CircleStop className="size-4"/>:<Radio className="size-4"/>}{publisherBusy?'Conectando…':publisherConnected?'Detener emisión':'Iniciar emisión Credi LIVE'}</button>
+            <button type="button" onClick={()=>void startPublisher()} disabled={!selected||['ended','cancelled'].includes(selected.status)||publisherBusy||(!livekitReady&&!publisherConnected)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50">{publisherConnected?<CircleStop className="size-4"/>:<Radio className="size-4"/>}{publisherBusy?'Conectando…':publisherConnected?'Detener emisión':'Iniciar emisión Credi LIVE'}</button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-px bg-[var(--border)] sm:grid-cols-4">
