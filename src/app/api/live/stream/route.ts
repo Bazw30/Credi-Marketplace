@@ -74,7 +74,7 @@ export async function POST(request: Request) {
         cloudflare_hls_url: input.playback?.hls || null,
         cloudflare_dash_url: input.playback?.dash || null,
         cloudflare_input_created_at: new Date().toISOString(),
-        transport: 'cloudflare-stream-rtmps-srt',
+        transport: 'livekit-cloudflare-stream',
         transport_version: '2026-10',
         transport_state: 'provisioned',
         cloudflare_recording_mode: input.recording?.mode || 'automatic',
