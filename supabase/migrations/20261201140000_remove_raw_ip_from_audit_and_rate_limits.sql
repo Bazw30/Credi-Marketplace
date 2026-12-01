@@ -65,10 +65,10 @@ $function$;
 
 revoke all on function public.write_audit_log(
   text, text, text, uuid, text, text, jsonb, jsonb, jsonb, boolean
-) from public, anon;
+) from public, anon, authenticated;
 grant execute on function public.write_audit_log(
   text, text, text, uuid, text, text, jsonb, jsonb, jsonb, boolean
-) to authenticated;
+) to service_role;
 
 do $$
 begin
