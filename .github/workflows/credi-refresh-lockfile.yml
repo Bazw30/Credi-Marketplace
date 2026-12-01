@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: credi-refresh-lockfile
+  group: credi-audit-branch-automation
   cancel-in-progress: false
 
 jobs:
@@ -84,5 +84,7 @@ jobs:
             echo "Lockfile already matches package.json."
           else
             git commit -m "fix(deps): refresh lockfile for patched Next.js and ws"
+            git fetch origin audit/credi-master-gap-register-20261201
+            git rebase origin/audit/credi-master-gap-register-20261201
             git push origin "HEAD:audit/credi-master-gap-register-20261201"
           fi
