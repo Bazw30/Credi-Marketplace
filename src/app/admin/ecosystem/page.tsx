@@ -109,7 +109,7 @@ const systems: Array<{
     title: "Despliegue y proveedores",
     description: "Vercel como plataforma de aplicación, Supabase como backend y proveedores multimedia sin infraestructura duplicada.",
     state: "in_progress",
-    evidence: "Vercel Preview responde al control de feedback. El check de Supabase Preview se omite porque el PR no está asociado a una rama Supabase y el check residual Workers Builds de Cloudflare falla.",
+    evidence: "El último estado Vercel del head consultado sigue en despliegue (pending). El check Supabase Preview se omite porque el PR no está asociado a una rama Supabase. En un commit auditado anterior se observó un check residual Workers Builds de Cloudflare fallido; debe comprobarse y retirarse si sigue conectado.",
     next: "Vincular un Preview Supabase verificable y retirar o aislar el workflow residual de Cloudflare Workers.",
     icon: Cloud,
   },
