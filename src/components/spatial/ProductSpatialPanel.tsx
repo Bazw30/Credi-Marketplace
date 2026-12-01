@@ -8,6 +8,8 @@ import DepthParallaxViewer from './DepthParallaxViewer';
 type SpatialAsset = {
   id: string;
   asset_type: 'model' | 'depth';
+  source_type: string | null;
+  provider_task_id: string | null;
   status: 'pending' | 'in_progress' | 'succeeded' | 'failed';
   progress: number | null;
   asset_url: string | null;
@@ -29,6 +31,10 @@ export default function ProductSpatialPanel({
   const [assets, setAssets] = useState<SpatialAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<SpatialView>('model');
+  const [canManageSpatial, setCanManageSpatial] = useState(false);
+  const [refiningAssetId, setRefiningAssetId] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +52,7 @@ export default function ProductSpatialPanel({
         if (cancelled) return;
         const nextAssets = Array.isArray(data.assets) ? data.assets as SpatialAsset[] : [];
         setAssets(nextAssets);
+        setCanManageSpatial(data.canManageSpatial === true);
         setLoading(false);
         const processing = nextAssets.some((asset) => asset.status === 'pending' || asset.status === 'in_progress');
         if (processing && attempts < 120) {
@@ -62,8 +69,9 @@ export default function ProductSpatialPanel({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [productId]);
+  }, [productId, refreshToken]);
 
+  const textPreview = assets.find((asset) => asset.asset_type === 'model' && asset.source_type === 'text' && asset.status === 'succeeded' && asset.provider_task_id);
   const model = assets.find((asset) => asset.asset_type === 'model' && asset.status === 'succeeded' && asset.asset_url);
   const depth = assets.find((asset) => asset.asset_type === 'depth' && asset.status === 'succeeded' && asset.asset_url);
   const running = assets.find((asset) => asset.status === 'pending' || asset.status === 'in_progress');
@@ -72,7 +80,26 @@ export default function ProductSpatialPanel({
     ? view === 'depth' && depth ? 'depth' : 'model'
     : 'depth';
 
-  if (loading || (!model && !depth && !running && !failed)) return null;
+  async function refineTextAsset(assetId: string) {
+    setRefiningAssetId(assetId);
+    setActionMessage(null);
+    try {
+      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/spatial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ action: 'refine-text', assetId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'No se pudo iniciar el refinamiento PBR.');
+      setRefreshToken((current) => current + 1);
+    } catch (error) {
+      setActionMessage(error instanceof Error ? error.message : 'No se pudo iniciar el refinamiento PBR.');
+    } finally {
+      setRefiningAssetId(null);
+    }
+  }
+
+  if (loading || (!model && !depth && !running && !failed && !textPreview && !actionMessage)) return null;
 
   return (
     <section data-credi-spatial="true" className="mt-8 space-y-4" aria-label="Experiencia espacial del producto">
@@ -92,6 +119,23 @@ export default function ProductSpatialPanel({
         </div>
       )}
 
+      {canManageSpatial && textPreview && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/20 bg-[var(--surface)] p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold">La malla preliminar está lista</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">El siguiente paso aplica texturas y mapas PBR. Meshy puede consumir créditos adicionales.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refineTextAsset(textPreview.id)}
+            disabled={refiningAssetId === textPreview.id}
+            className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {refiningAssetId === textPreview.id ? 'Solicitando PBR…' : 'Aplicar texturas PBR'}
+          </button>
+        </div>
+      )}
+      {actionMessage && <p role="alert" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{actionMessage}</p>}
       {activeView === 'model' && model?.asset_url && <Product3DViewer modelUrl={model.asset_url} title={title}/>}
       {activeView === 'depth' && depth?.asset_url && imageUrl && <DepthParallaxViewer imageUrl={imageUrl} depthMapUrl={depth.asset_url} title={title}/>}
 
