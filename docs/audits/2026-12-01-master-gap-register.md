@@ -107,6 +107,7 @@ Correcciones propuestas en esta rama:
 - `src/lib/security/ip-fingerprint.ts` lee la IP solo en memoria y entrega una huella HMAC-SHA256 versionada; el HMAC utiliza `CREDI_RATE_LIMIT_HMAC_SECRET` o, en su defecto, una clave Supabase server-only.
 - `src/lib/security/auth.ts` conserva el nombre histórico `getRequestIp` como alias temporal, pero ahora devuelve solo la huella HMAC.
 - `/api/affiliate` también utiliza la huella HMAC.
+- `src/lib/security/audit.ts` antes intentaba insertar columnas que no existen en `016_audit.sql` y utilizaba un cliente sujeto al bloqueo RLS de escrituras; ahora escribe con el cliente administrativo server-only y mapea `actor_user_id/resource_type/resource_id` correctamente.
 - `20261201140000_remove_raw_ip_from_audit_and_rate_limits.sql` elimina la columna y el parámetro RPC heredados; elimina los buckets antiguos de `api_rate_limits` porque podían contener claves IP antiguas.
 - `tests/unit/ip-rate-limit-fingerprint.test.ts` y `supabase/tests/014_privacy_no_raw_ip.sql` añaden verificaciones.
 
