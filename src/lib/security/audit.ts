@@ -1,54 +1,48 @@
-import { createClient } from '@/lib/supabase/server'
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type AuditAction =
-  | 'order.created'
-  | 'order.cancelled'
-  | 'payment.created'
-  | 'payment.confirmed'
-  | 'payment.failed'
-  | 'payment.webhook'
-  | 'affiliate.clicked'
-  | 'auth.login'
-  | 'auth.logout'
-  | 'security.rate_limited'
+  | "order.created"
+  | "order.cancelled"
+  | "payment.created"
+  | "payment.confirmed"
+  | "payment.failed"
+  | "payment.webhook"
+  | "affiliate.clicked"
+  | "auth.login"
+  | "auth.logout"
+  | "security.rate_limited";
 
 export interface AuditEvent {
-  action: AuditAction
-  userId?: string | null
-  entityType?: string | null
-  entityId?: string | null
-  metadata?: Record<string, unknown>
+  action: AuditAction;
+  userId?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  metadata?: Record<string, unknown>;
 }
 
-export async function writeAuditEvent(
-  event: AuditEvent,
-): Promise<void> {
+/**
+ * Server-only audit writer. Uses the privileged client because audit_logs
+ * deliberately denies direct client writes. Column names match 016_audit.sql.
+ * Raw IP addresses are intentionally not accepted by this contract.
+ */
+export async function writeAuditEvent(event: AuditEvent): Promise<void> {
   try {
-    const supabase =
-      await createClient()
-
-    const { error } = await supabase
-      .from('audit_logs')
-      .insert({
-        action: event.action,
-        user_id: event.userId ?? null,
-        entity_type:
-          event.entityType ?? null,
-        entity_id:
-          event.entityId ?? null,
-        metadata: event.metadata ?? {},
-      })
+    const supabase = createAdminClient();
+    const { error } = await supabase.from("audit_logs").insert({
+      actor_user_id: event.userId ?? null,
+      action: event.action,
+      resource_type: event.entityType ?? null,
+      resource_id: event.entityId ?? null,
+      metadata: event.metadata ?? {},
+      success: true,
+    });
 
     if (error) {
-      console.error(
-        '[audit] Failed to write audit event:',
-        error,
-      )
+      console.error("[audit] Failed to write audit event:", error);
     }
   } catch (error) {
-    console.error(
-      '[audit] Unexpected error:',
-      error,
-    )
+    console.error("[audit] Unexpected error:", error);
   }
 }

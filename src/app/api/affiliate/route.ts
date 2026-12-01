@@ -3,6 +3,7 @@ import { rateLimit } from '@/lib/security/rate-limit'
 import { isSameOrigin } from '@/lib/security/csrf'
 import { isUUID } from '@/lib/validation/common'
 import { writeAuditEvent } from '@/lib/security/audit'
+import { getRequestIpFingerprint } from '@/lib/security/ip-fingerprint'
 import { getDatabaseServerClient } from '@/lib/database/server'
 
 export const runtime = 'nodejs'
@@ -19,9 +20,8 @@ export async function POST(request: Request) {
   const requestId = crypto.randomUUID()
 
   try {
-    const forwardedFor = request.headers.get('x-forwarded-for')
-    const ip = forwardedFor?.split(',')[0]?.trim() || 'unknown'
-    const limit = await rateLimit(`affiliate:${ip}`, { limit: 60, windowMs: 60_000 })
+    const ipFingerprint = getRequestIpFingerprint(request)
+    const limit = await rateLimit(`affiliate:${ipFingerprint}`, { limit: 60, windowMs: 60_000 })
 
     if (!limit.success) {
       await writeAuditEvent({ action: 'security.rate_limited', metadata: { endpoint: '/api/affiliate', requestId } })

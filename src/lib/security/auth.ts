@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
 import type { UserRole } from "@/types/user";
+import { getRequestIpFingerprint } from "@/lib/security/ip-fingerprint";
+
+export { getRequestIpFingerprint };
+/** @deprecated Use getRequestIpFingerprint; legacy callers receive only a keyed HMAC digest. */
+export const getRequestIp = getRequestIpFingerprint;
 
 export type AuthenticatedContext = {
   user: User;
@@ -40,8 +45,3 @@ export function assertOwnership(ownerId: string | null | undefined, userId: stri
   return Boolean(ownerId && userId && ownerId === userId);
 }
 
-export function getRequestIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const real = request.headers.get("x-real-ip");
-  return (forwarded?.split(",")[0]?.trim() || real?.trim() || "unknown").slice(0,128);
-}
