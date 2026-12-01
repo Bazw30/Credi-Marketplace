@@ -27,7 +27,8 @@
     "audit:env": "node scripts/audit-env.mjs",
     "audit:platform": "node scripts/audit-platform-config.mjs",
     "audit:api": "node scripts/audit-api-security.mjs",
-    "audit:menu": "node scripts/audit-menu-routes.mjs"
+    "audit:menu": "node scripts/audit-menu-routes.mjs",
+    "audit:master-register": "node scripts/generate-master-gap-register.mjs"
   },
   "dependencies": {
     "@google/genai": "2.24.0",
