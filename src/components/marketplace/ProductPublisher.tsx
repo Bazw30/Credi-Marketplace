@@ -42,6 +42,8 @@ export default function ProductPublisher() {
   const [publishing, setPublishing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [generateModel3D, setGenerateModel3D] = useState(false)
+  const [generateTextModel, setGenerateTextModel] = useState(false)
+  const [textModelPrompt, setTextModelPrompt] = useState("")
   const [generateDepthMap, setGenerateDepthMap] = useState(false)
 
   const draft = useMemo(() => ({ title, description, category, price, stock, country: "", audience }), [title, description, category, price, stock, audience])
@@ -76,6 +78,8 @@ export default function ProductPublisher() {
     if (!images.length) return setMessage("Añade al menos una imagen para identificar la oferta.")
     if (videos.length > 1) return setMessage("Puedes asociar como máximo un vídeo principal.")
     if (models.length > 1) return setMessage("Puedes asociar como máximo un modelo GLB principal.")
+    if (generateModel3D && generateTextModel) return setMessage("Selecciona una sola vía de generación 3D por publicación: fotografías/vídeo o descripción de texto.")
+    if (generateTextModel && (textModelPrompt.trim().length < 3 || textModelPrompt.trim().length > 800)) return setMessage("La descripción para generar el modelo 3D debe tener entre 3 y 800 caracteres.")
     if (!Object.values(channels).some(Boolean)) return setMessage("Activa al menos un canal comercial.")
 
     setPublishing(true)
@@ -150,6 +154,21 @@ export default function ProductPublisher() {
           spatialNotices.push(error instanceof Error ? error.message : "La generación 3D no pudo iniciarse.")
         }
       }
+      if (generateTextModel && offeringType === "product") {
+        try {
+          const response = await fetch(spatialEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "text-model", prompt: textModelPrompt.trim() }),
+          })
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw new Error(typeof data.error === "string" ? data.error : "Meshy no pudo iniciar la generación desde texto.")
+          }
+        } catch (error) {
+          spatialNotices.push(error instanceof Error ? error.message : "La generación 3D desde texto no pudo iniciarse.")
+        }
+      }
       if (generateDepthMap && images[0]) {
         try {
           const response = await fetch(spatialEndpoint, {
@@ -173,8 +192,9 @@ export default function ProductPublisher() {
       setPrice("")
       setStock("1")
       setAudience("")
+      setTextModelPrompt("")
       setMedia([])
-      const needsSpatialReview = Boolean(models[0] || generateModel3D || generateDepthMap)
+      const needsSpatialReview = Boolean(models[0] || generateModel3D || generateTextModel || generateDepthMap)
       router.push(needsSpatialReview ? `/products/${encodeURIComponent(createdProduct.id)}` : "/inventario")
       router.refresh()
     } catch (error) {
@@ -243,6 +263,26 @@ export default function ProductPublisher() {
                   <input type="checkbox" checked={generateModel3D} onChange={(event) => setGenerateModel3D(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
                   <span><span className="block text-sm font-black text-[var(--foreground)]">Generar modelo 3D automáticamente</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Usa la primera foto o hasta cuatro vistas; si adjuntas un vídeo, extrae fotogramas. Requiere MESHY_API_KEY y consume créditos del proveedor.</span></span>
                 </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
+                  <input type="checkbox" checked={generateTextModel} onChange={(event) => setGenerateTextModel(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
+                  <span><span className="block text-sm font-black text-[var(--foreground)]">Generar modelo 3D desde texto</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Crea primero una malla preliminar y permite aplicar después materiales y mapas PBR. Requiere MESHY_API_KEY y consume créditos de Meshy.</span></span>
+                </label>
+                {generateTextModel && (
+                  <label className="block rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface-secondary)] p-4 text-sm font-bold text-[var(--foreground)]">
+                    Describe el modelo 3D
+                    <textarea
+                      value={textModelPrompt}
+                      onChange={(event) => setTextModelPrompt(event.target.value)}
+                      rows={4}
+                      minLength={3}
+                      maxLength={800}
+                      required={generateTextModel}
+                      placeholder="Ej. Un objeto fantástico con cuerpo, materiales, colores, proporciones y detalles visibles…"
+                      className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm font-normal text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+                    />
+                    <span className="mt-1 block text-right text-[10px] font-normal text-[var(--muted)]">{textModelPrompt.length} / 800</span>
+                  </label>
+                )}
                 <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
                   <input type="checkbox" checked={generateDepthMap} onChange={(event) => setGenerateDepthMap(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
                   <span><span className="block text-sm font-black text-[var(--foreground)]">Generar mapa de profundidad IA</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Crea una profundidad relativa desde la primera imagen. Requiere el servicio Credi Depth Estimator desplegado.</span></span>
