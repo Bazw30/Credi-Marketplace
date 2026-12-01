@@ -214,6 +214,8 @@ for (const file of apiFiles) {
     integrations: unique(["Stripe", "Coinbase", "Supabase", "OpenAI", "Gemini", "Cloudflare Stream", "LiveKit", "Twilio"]
       .filter((name) => source.toLowerCase().includes(name.toLowerCase().replace(" ", "")) ||
         (name === "Cloudflare Stream" && /cloudflare/.test(source.toLowerCase())))).join(";"),
+    dependencies: "Static imports and route runtime; inspect import graph for exact transitive dependencies",
+    evidence: "Source path + branch commit; static references only, no runtime evidence",
     owner: OWNER[mod], acceptance: "E2E: auth/ownership + validation + negative authorization + integration state + logs; no skip",
   });
 }
@@ -227,6 +229,8 @@ for (const file of pageFiles) {
     module: mod, type: "UI_PAGE", method: "RENDER", path: file, status: "INVENTORIED_NOT_VISUAL_OR_E2E_CERTIFIED",
     tables: "", rpcs: "", migrations: "", security: "Server page/client boundary must be reviewed",
     tests: testFiles.filter((t) => moduleFor(t) === mod).join(";"), integrations: "",
+    dependencies: "Next.js App Router, React, session/RBAC and imported UI components",
+    evidence: "Page source path + branch commit; render behavior not executed",
     owner: OWNER[mod], acceptance: "Authenticated/anonymous rendering, empty/error/loading states, keyboard/mobile accessibility, live API behavior",
   });
 }
@@ -242,7 +246,9 @@ for (const file of migrationFiles) {
     module: mod, type: "SQL_MIGRATION", method: "DDL/ACL", path: file, status: "LOCAL_FILE_REMOTE_APPLICATION_UNVERIFIED",
     tables: objects.tables.join(";"), rpcs: objects.functions.join(";"),
     migrations: file, security: "policies=" + objects.policies.length + "; grants/revokes=" + objects.grants.length,
-    tests: testFiles.filter((t) => moduleFor(t) === mod).join(";"), integrations: "",
+    tests: testFiles.filter((t) => moduleFor(t) === mod).join(";"), integrations: "Supabase Postgres / auth / extensions as referenced",
+    dependencies: "Earlier migrations, extension availability, referenced tables/functions/types and grants",
+    evidence: "SQL source path + parsed DDL/ACL; remote apply status not verified",
     owner: OWNER[mod], acceptance: "Fresh DB replay + production/preview history parity + RLS/ACL catalog verification + rollback plan",
   });
 }
@@ -253,7 +259,9 @@ for (const file of testFiles) {
   rows.push({
     module: mod, type: "TEST_FILE", method: "TEST", path: file, status: "TEST_FILE_PRESENT_EXECUTION_AND_COVERAGE_UNVERIFIED",
     tables: "", rpcs: "", migrations: "", security: "Review assertions, skip conditions, fixture isolation, two-principal authorization",
-    tests: file, integrations: "", owner: OWNER[mod],
+    tests: file, integrations: "", dependencies: "Runner/fixtures inferred from test path and imports",
+    evidence: "Test file exists; pass/fail/skip state must be attached from CI run",
+    owner: OWNER[mod],
     acceptance: "Executed in CI with evidence; critical cases not skipped; negative authorization and failure-path assertions",
   });
 }
@@ -265,6 +273,8 @@ for (const file of componentFiles) {
     module: mod, type: "UI_COMPONENT", method: "RENDER/INTERACTION", path: file, status: "COMPONENT_PRESENT_BEHAVIOR_NOT_CERTIFIED",
     tables: "", rpcs: "", migrations: "", security: "Check server/client boundary, sensitive props, authorization in server API",
     tests: testFiles.filter((t) => moduleFor(t) === mod).join(";"), integrations: "",
+    dependencies: "React component imports, hooks, UI primitives and shared types",
+    evidence: "Component path + branch commit; visual behavior not executed",
     owner: OWNER[mod], acceptance: "Component tests + route E2E + responsive/accessibility/error states",
   });
 }
@@ -276,6 +286,8 @@ for (const file of serviceFiles) {
     method: "INTERNAL", path: file, status: "CODE_PRESENT_CONTRACT_AND_RUNTIME_LINK_UNVERIFIED",
     tables: "", rpcs: "", migrations: "", security: "Review privilege boundary, service-role usage, secret scope and error handling",
     tests: testFiles.filter((t) => moduleFor(t) === mod).join(";"), integrations: "",
+    dependencies: "Imported internal modules and SDKs; environment variables scanned separately",
+    evidence: "Service/function path + branch commit; provider connection not proven",
     owner: OWNER[mod], acceptance: "Contract tests + integration test + deployment/secret check + trace evidence",
   });
 }
@@ -286,6 +298,8 @@ for (const file of workflowFiles) {
     status: "WORKFLOW_PRESENT_JOB_RESULTS_AND_DEPLOYMENT_LINK_UNVERIFIED",
     tables: "", rpcs: "", migrations: "", security: "Review permissions, secrets, environment gates, artifact provenance",
     tests: "", integrations: "GitHub Actions; deployment targets as configured",
+    dependencies: "Actions versions, runner, repository permissions and environment secrets",
+    evidence: "Workflow source path; job execution and deployed artifact must be attached",
     owner: OWNER["Platform / Shared"], acceptance: "Required jobs green; preview evidence; production deploy tied to reviewed commit",
   });
 }
@@ -312,7 +326,7 @@ for (const file of allFiles) {
   });
 }
 rows.sort((a, b) => a.module.localeCompare(b.module) || a.type.localeCompare(b.type) || a.path.localeCompare(b.path));
-const columns = ["module","type","method","path","status","tables","rpcs","migrations","security","tests","integrations","owner","acceptance"];
+const columns = ["module","type","method","path","status","tables","rpcs","migrations","security","tests","integrations","dependencies","owner","acceptance","evidence"];
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(CSV_OUT, [columns.join(","), ...rows.map((row) => columns.map((col) => csvCell(row[col])).join(","))].join("\n") + "\n");
 
