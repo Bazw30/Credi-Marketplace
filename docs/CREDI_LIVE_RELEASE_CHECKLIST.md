@@ -1,192 +1,192 @@
-# Credi LIVE — checklist de release y verificación real
+# Credi LIVE — checklist de release y certificación real
 
-**Estado de certificación:** BLOQUEADO hasta completar una emisión real y verificar su replay en un deployment Vercel Preview.
+**Estado inicial:** BLOQUEADO hasta completar una emisión real desde el Studio de Credi y verificar su replay oficial en un deployment Vercel Preview.
 
-Este documento separa tres resultados que no deben confundirse:
+Este checklist distingue:
 
-1. **Implementación:** el adaptador, la autorización, el webhook, la recuperación y la sincronización del replay están implementados.
-2. **Pruebas automatizadas:** los contratos simulados y las pruebas de código verifican el comportamiento local, pero no generan una señal de vídeo real.
-3. **Certificación de transporte:** sólo se concede después de emitir desde un codificador real, reproducir desde dos clientes independientes, desconectar, reconectar, cerrar la sala y comprobar la grabación oficial.
+1. **Código implementado:** rutas autenticadas, sala LiveKit, generación del token de participante, salida Egress y administración del Live Input de Cloudflare.
+2. **Pruebas automatizadas:** contratos y pruebas simuladas. No generan señal de vídeo real ni certifican cuenta, red o dispositivo.
+3. **Certificación de extremo a extremo:** publicación real de cámara/micrófono desde Credi, Egress hacia Cloudflare, dos espectadores independientes, desconexión/reconexión y replay oficial.
 
-Un CI verde, un Live Input creado o una respuesta HTTP 200 no son por sí solos evidencia de una transmisión completa.
+Un CI verde, un token LiveKit, una sala creada o un Live Input provisionado no son por sí solos evidencia de transmisión completa.
 
 ---
 
-## 1. Cuenta y token de Cloudflare Stream
+## 1. Variables de Vercel Preview
 
-- [ ] Confirmar que Cloudflare Stream está habilitado para la cuenta objetivo.
-- [ ] Crear un token de cuenta limitado a la cuenta Credi, con los permisos mínimos:
-  - [ ] **Stream Read** para listar Live Inputs, consultar estado y consultar vídeos/grabaciones.
-  - [ ] **Stream Write** para crear, actualizar, habilitar/deshabilitar entradas y rotar claves cuando sea necesario.
-- [ ] Verificar el token con el endpoint de verificación de Cloudflare.
-- [ ] Confirmar que el token puede listar Live Inputs.
-- [ ] Crear un Live Input de prueba y consultar su estado.
-- [ ] Consultar la colección de vídeos asociada a ese Input.
-- [ ] Probar la rotación de claves sólo si se requiere durante la operación.
-- [ ] Verificar que el token está restringido a la cuenta correcta y no tiene permisos ajenos a Stream.
+Configurar exclusivamente en Preview:
 
-**No registrar el token, sus fragmentos, cabeceras Authorization, claves RTMPS/SRT, passphrases ni respuestas que los contengan.** No incluirlos en commits, Issues, PR, artefactos E2E, capturas, logs o conversaciones.
-
-## 2. Variables de Vercel Preview
-
-Configurar exclusivamente en el entorno **Preview** del proyecto Vercel:
-
+- [ ] `LIVEKIT_URL`
+- [ ] `LIVEKIT_API_KEY`
+- [ ] `LIVEKIT_API_SECRET`
 - [ ] `CLOUDFLARE_ACCOUNT_ID`
 - [ ] `CLOUDFLARE_API_TOKEN`
 - [ ] `CLOUDFLARE_STREAM_WEBHOOK_SECRET`
 
-- [ ] Confirmar que las tres variables están disponibles en un deployment Preview nuevo.
-- [ ] Confirmar que las variables no se han copiado a código, archivos `.env` versionados, GitHub Actions, artefactos ni comentarios.
-- [ ] Mantener Production sin cambios durante esta certificación.
-- [ ] Re-deployar Preview después de cambiar variables; un deployment ya creado no demuestra que haya recibido la nueva configuración.
+Validar que:
 
-La sesión E2E del propietario permanece como archivo local protegido en un runner privado registrado con las etiquetas `self-hosted`, `linux` y `credi-live-preview`. La variable de repositorio no secreta `CREDI_LIVE_STORAGE_STATE_PATH` sólo indica la ruta local. El JSON de sesión no se almacena en GitHub Secrets, inputs, commits ni artefactos. El runner debe estar bajo control del equipo y el archivo debe tener permisos de lectura restringidos.
+- [ ] Los valores LiveKit pertenecen al proyecto Credi correcto.
+- [ ] El token Cloudflare tiene sólo los permisos Stream Read y Stream Write que necesita el adaptador.
+- [ ] Cloudflare Stream está habilitado para la cuenta.
+- [ ] Las variables están disponibles en un deployment Preview nuevo.
+- [ ] Ningún secreto usa el prefijo `NEXT_PUBLIC_`.
+- [ ] Production permanece sin cambios durante la certificación de esta rama.
 
-## 3. Webhook de Cloudflare
+No registrar valores, fragmentos de claves, cabeceras Authorization, tokens de participante, secretos de cuenta o claves privadas de ingestión en código, commits, issues, PR, capturas, logs, artefactos o conversaciones.
 
-Endpoint de recepción de Credi:
+## 2. LiveKit Cloud
+
+- [ ] Confirmar que `LIVEKIT_URL` es la URL WebSocket del proyecto.
+- [ ] Verificar que API Key y API Secret están activos.
+- [ ] Confirmar que el servicio Egress está disponible en el proyecto LiveKit Cloud.
+- [ ] Verificar que el SDK web fijado se descarga correctamente y expone `window.LivekitClient`.
+- [ ] Confirmar que CSP permite el CDN fijado y las conexiones seguras a LiveKit Cloud.
+- [ ] Verificar que el token del propietario sólo permite publicar en la sala Credi correspondiente, tiene expiración corta y no contiene secretos de cuenta.
+- [ ] Verificar que el token de servicio incluye `roomRecord` para usar Egress y que el secreto nunca llega al navegador.
+
+## 3. Cloudflare Stream
+
+- [ ] Verificar el token de cuenta de Cloudflare.
+- [ ] Confirmar que se pueden listar Live Inputs.
+- [ ] Crear un Live Input de Preview desde la API autenticada de Credi.
+- [ ] Confirmar que la entrada tiene grabación automática activada.
+- [ ] Confirmar que la respuesta del navegador no contiene RTMPS stream key, SRT passphrase ni otras credenciales de ingestión.
+- [ ] Registrar el `roomId` y `inputId` en la evidencia privada de la ejecución.
+
+La clave de ingestión de Cloudflare debe permanecer únicamente en el backend. LiveKit Egress la utiliza para conectarse al Live Input; el Studio no muestra ni copia esa clave.
+
+## 4. Sala Credi y publicación desde navegador
+
+- [ ] Crear una sala desde `/live` con un propietario autenticado.
+- [ ] Confirmar que Credi persiste el propietario, el `roomId`, el `inputId` y el nombre determinista de la sala LiveKit.
+- [ ] Pulsar **Iniciar emisión Credi LIVE** desde el navegador.
+- [ ] Confirmar que el navegador obtiene el token LiveKit desde la API autenticada de Credi.
+- [ ] Autorizar cámara y micrófono desde los permisos nativos del navegador.
+- [ ] Confirmar que ambas pistas se publican en la sala LiveKit.
+- [ ] Confirmar que la previsualización local corresponde a la pista de cámara publicada.
+- [ ] Confirmar que el API de Credi inicia un único LiveKit Egress para esa sala.
+- [ ] Confirmar que el estado de Egress queda persistido en la metadata no secreta de la sala.
+
+No aprobar este paso a partir de una previsualización local. Debe existir una salida Egress activa que entregue señal al Live Input correcto.
+
+## 5. Egress → Cloudflare Stream
+
+- [ ] Confirmar que LiveKit Egress se inicia con el nombre de sala Credi correcto.
+- [ ] Confirmar que Egress utiliza salida RTMP hacia el endpoint privado del Live Input Cloudflare.
+- [ ] Confirmar que el backend no devuelve la URL completa de ingestión ni la clave al navegador.
+- [ ] Confirmar que LiveKit reporta Egress en estado activo.
+- [ ] Confirmar que Cloudflare detecta el Live Input conectado.
+- [ ] Confirmar que HLS y DASH pertenecen a ese mismo Input.
+- [ ] Confirmar que Credi recibe el webhook real `live_input.connected`.
+- [ ] Confirmar que la sala cambia a `live` sólo después de la confirmación de Cloudflare.
+
+## 6. Webhook Cloudflare
+
+Endpoint:
 
 `/api/live/cloudflare-webhook`
 
-- [ ] Configurar en Cloudflare Notifications un destino Webhook que apunte al deployment Preview de la rama candidata.
-- [ ] Configurar el secreto compartido de notificación y almacenarlo en Preview como `CLOUDFLARE_STREAM_WEBHOOK_SECRET`.
-- [ ] Ejecutar Save and Test y confirmar respuesta satisfactoria.
-- [ ] Activar, como mínimo, los eventos:
-  - [ ] `live_input.connected`
-  - [ ] `live_input.disconnected`
-  - [ ] `live_input.errored`
-- [ ] Verificar que el endpoint acepta el header `cf-webhook-auth`.
-- [ ] Verificar el contrato HMAC `Webhook-Signature`, incluyendo la ventana de tiempo y el cuerpo original.
-- [ ] Confirmar que una firma incorrecta, una firma caducada o un payload inválido no modifica la sala.
+- [ ] Configurar un destino Webhook que apunte al deployment Preview candidato.
+- [ ] Configurar el secreto compartido como `CLOUDFLARE_STREAM_WEBHOOK_SECRET`.
+- [ ] Ejecutar Save and Test.
+- [ ] Activar `live_input.connected`, `live_input.disconnected` y `live_input.errored`.
+- [ ] Confirmar que el endpoint valida `cf-webhook-auth`.
+- [ ] Verificar el contrato HMAC `Webhook-Signature` cuando aplique.
+- [ ] Confirmar que firma inválida, firma caducada, payload inválido o evento de otro Input no modifican la sala.
+- [ ] Confirmar que cada transición se asocia al mismo `inputId` que pertenece a la sala.
 
-El webhook debe asociar el evento al `inputId` de la sala, conservar una secuencia temporal de transiciones y no aceptar eventos de una entrada diferente.
+## 7. Dos espectadores independientes
 
-## 4. Sala y propietario autenticado
+- [ ] Abrir HLS o el reproductor oficial de Cloudflare desde un primer navegador/dispositivo.
+- [ ] Abrir la misma sesión desde un segundo navegador/dispositivo independiente.
+- [ ] Confirmar que ambos reciben y decodifican vídeo real.
+- [ ] Confirmar recuperación satisfactoria de manifiestos HLS y DASH.
+- [ ] Registrar tiempos UTC y resultado de cada espectador.
+- [ ] No reutilizar el mismo navegador o sesión para representar dos espectadores.
 
-- [ ] Crear una sala LIVE de prueba desde el deployment Preview.
-- [ ] Confirmar que el propietario existe, inicia sesión y cumple los requisitos de seguridad de cuenta.
-- [ ] Provisionar un Live Input de Cloudflare desde la API autenticada de Credi.
-- [ ] Confirmar que el `inputId` del proveedor coincide con `cloudflare_live_input_id` almacenado para esa sala.
-- [ ] Confirmar que el modo de grabación es automático.
-- [ ] Confirmar que la API de evidencia no devuelve stream keys, passphrases, tokens ni otros secretos.
-- [ ] Registrar el `roomId` y el `inputId` en el registro privado de la ejecución.
+La prueba de dos espectadores debe demostrar contenido decodificado, no sólo que la URL responde HTTP 200.
 
-Una sala creada o provisionada sin señal de un codificador permanece **preparada**, no LIVE.
+## 8. Desconexión y reconexión
 
-## 5. Emisión real RTMPS/SRT
-
-- [ ] Conectar un codificador real compatible con RTMPS o SRT caller.
-- [ ] Iniciar una emisión de prueba con contenido autorizado.
-- [ ] Confirmar que Cloudflare muestra el Input conectado.
-- [ ] Confirmar que Credi recibe `live_input.connected`.
-- [ ] Confirmar que la sala cambia a `live` después de esa confirmación.
-- [ ] Registrar la hora UTC de conexión y el estado del proveedor.
-- [ ] Verificar que HLS y DASH corresponden al Input activo.
-
-No marcar este paso como aprobado a partir de una sala vacía, una cámara local, una URL de reproducción previa o una respuesta simulada.
-
-## 6. Dos espectadores independientes
-
-- [ ] Abrir la reproducción oficial en un primer navegador/dispositivo.
-- [ ] Abrir la misma emisión en un segundo navegador/dispositivo independiente.
-- [ ] Confirmar que ambos clientes reciben y decodifican vídeo.
-- [ ] Confirmar que ambos pueden recuperar los manifiestos HLS y DASH.
-- [ ] Registrar, para cada cliente, hora UTC de inicio y resultado de reproducción.
-- [ ] No reutilizar la misma sesión/navegador para representar dos espectadores.
-
-La prueba automatizada abre dos contextos de navegador independientes contra el reproductor oficial de Cloudflare y verifica la reproducción decodificada, además de recuperar los manifiestos HLS/DASH.
-
-## 7. Desconexión y reconexión
-
-- [ ] Cortar deliberadamente la ingestión RTMPS/SRT.
+- [ ] Detener Egress desde Credi Studio y confirmar que LiveKit lo detiene.
 - [ ] Confirmar que Cloudflare emite `live_input.disconnected`.
-- [ ] Confirmar que Credi registra la hora UTC y el estado desconectado/terminado.
-- [ ] Restaurar la señal desde el codificador.
-- [ ] Confirmar que Cloudflare vuelve a `connected` o `reconnected`.
-- [ ] Confirmar que Credi vuelve a `live` sin crear una sala duplicada.
-- [ ] Verificar que se registra una nueva hora de inicio para la ventana de emisión reconectada.
-- [ ] Detener finalmente la emisión y confirmar el segundo evento `live_input.disconnected`.
+- [ ] Confirmar que Credi registra la transición y deja de presentar la sala como LIVE.
+- [ ] Volver a conectar el propietario a LiveKit y publicar cámara/micrófono de nuevo.
+- [ ] Iniciar una nueva salida Egress sin duplicar la salida previa.
+- [ ] Confirmar que Cloudflare vuelve a recibir señal y emite `live_input.connected`.
+- [ ] Confirmar que Credi actualiza la misma sala, sin crear una segunda.
+- [ ] Finalizar la emisión mediante Credi y confirmar que Egress se detiene antes de deshabilitar el Input.
 
-La secuencia mínima verificable del historial debe ser:
+La secuencia mínima debe demostrar:
 
-`connected → disconnected → connected/reconnected → disconnected`
+`connected → disconnected → connected → disconnected`
 
-## 8. Replay verificable
+Cada transición debe tener timestamp UTC, origen y el mismo `inputId`.
 
-- [ ] Esperar a que Cloudflare termine el procesamiento de la grabación.
-- [ ] Consultar los vídeos desde el endpoint del mismo `inputId`.
+## 9. Replay verificable
+
+- [ ] Esperar a que Cloudflare termine el procesamiento de la grabación automática.
+- [ ] Consultar vídeos desde la colección del mismo `inputId`.
 - [ ] Reintentar la sincronización hasta que Cloudflare informe `readyToStream=true` y `status.state=ready`.
-- [ ] Confirmar que el replay tiene el mismo `inputId` que la sala.
-- [ ] Confirmar que existe un `videoId` oficial.
-- [ ] Confirmar que `createdAt` cae dentro de la ventana UTC de la emisión/reconexión (con la tolerancia temporal documentada).
-- [ ] Confirmar que la URL HLS oficial contiene ese mismo `videoId`.
-- [ ] Confirmar que la URL DASH oficial contiene ese mismo `videoId`.
-- [ ] Recuperar los manifiestos HLS y DASH con HTTP satisfactorio.
-- [ ] Reproducir el replay desde los dos clientes independientes.
-- [ ] Confirmar que la sala conserva el replay correcto y que no enlaza una grabación de otra sesión.
+- [ ] Confirmar el `videoId` oficial.
+- [ ] Confirmar que `createdAt` corresponde a la ventana UTC de esta sesión, incluida la reconexión.
+- [ ] Confirmar que HLS y DASH contienen el mismo `videoId`.
+- [ ] Recuperar los manifiestos con HTTP satisfactorio.
+- [ ] Reproducir el replay desde los dos espectadores independientes.
+- [ ] Confirmar que Credi enlaza la grabación a la sala correcta y no a otra emisión.
 
-No aceptar un enlace genérico, una grabación anterior, un vídeo de otro Input ni una URL que no pertenezca al host oficial de Cloudflare Stream.
+No aceptar una grabación anterior, otro Input, un enlace genérico o un replay sin relación temporal demostrada.
 
-## 9. Evidencia de la ejecución
+## 10. Evidencia y artefacto
 
-El workflow manual `Credi LIVE Preview E2E` genera el artefacto `live-release-evidence.json` cuando la prueba completa termina correctamente. Debe conservar:
+El workflow manual `Credi LIVE Preview E2E` debe generar `live-release-evidence.json` sólo si la prueba termina correctamente. Incluir:
 
-- [ ] `roomId`
-- [ ] `inputId`
-- [ ] `videoId`
-- [ ] `connected`, `disconnected`, `reconnected` y desconexión final con marcas de tiempo UTC
-- [ ] `started_at`, inicio de la ventana reconectada y `ended_at`
-- [ ] `replay.createdAt`
-- [ ] URL HLS y URL DASH oficiales
-- [ ] Resultado de reproducción del espectador 1 y del espectador 2
-- [ ] Estado final de la sala y estado de replay
+- [ ] Commit candidato y deployment Preview.
+- [ ] `roomId`, `inputId`, `livekitRoomName` y `egressId`.
+- [ ] Estado de conexión de LiveKit y Egress.
+- [ ] Eventos `connected`, `disconnected`, reconexión y cierre final con UTC.
+- [ ] `started_at`, inicio de reconexión y `ended_at`.
+- [ ] `videoId`, `replay.createdAt`, HLS y DASH oficiales.
+- [ ] Resultado de reproducción decodificada del espectador 1 y el espectador 2.
+- [ ] Estado final de la sala y del replay.
 
-El artefacto no debe contener tokens, claves de emisión, passphrases, cabeceras de autenticación, cookies ni archivos de sesión. El archivo de sesión temporal se elimina al finalizar el workflow.
+El artefacto no puede contener API keys, API secrets, token de participante, clave de ingestión, cabeceras de autenticación, cookies ni archivos de sesión.
 
-## 10. Runner privado para la prueba autenticada
+## 11. Runner y aprobación
 
-- [ ] Registrar un runner Linux privado de GitHub Actions con etiquetas `credi-live-preview`.
-- [ ] Configurar la variable no secreta `CREDI_LIVE_STORAGE_STATE_PATH` con una ruta local de ese runner.
-- [ ] Crear en esa ruta el archivo Playwright storage-state del propietario de prueba, con permisos restringidos al usuario del runner.
-- [ ] No almacenar el contenido del archivo en GitHub Secrets, variables, inputs, commits o artefactos.
-- [ ] Verificar que el runner sólo opera contra deployments Preview y que su disco está protegido.
-- [ ] Mantener los secretos Cloudflare exclusivamente en Vercel Preview; el workflow no recibe el token Cloudflare.
+- [ ] Ejecutar el workflow manual **Credi LIVE Preview E2E** contra un único deployment Preview.
+- [ ] Utilizar un runner privado para la sesión autenticada del propietario, con el archivo local protegido.
+- [ ] Confirmar que el workflow rechaza cualquier URL de Production durante esta fase.
+- [ ] Revisar el artefacto de evidencia sin secretos.
+- [ ] Mantener el PR en borrador/no fusionable mientras falte alguna prueba de extremo a extremo.
+- [ ] Después de aprobar Preview, preparar una verificación separada de Production con backups, ventana de cambio, observabilidad y rollback.
 
-## 11. Ejecución y criterio de cierre
+**Criterio de cierre:** publicación real desde navegador a LiveKit + Egress activo hacia el Live Input correcto + webhook Cloudflare real + dos espectadores HLS/DASH con vídeo decodificado + desconexión/reconexión + cierre + replay oficial asociado a la misma sala, Input, vídeo y ventana temporal.
 
-- [ ] Ejecutar manualmente **Actions → Credi LIVE Preview E2E → Run workflow**.
-- [ ] Seleccionar el deployment URL único de Vercel Preview; Production está rechazado por el workflow.
-- [ ] Introducir el `roomId` de la sala que ya completó emisión, desconexión y reconexión.
-- [ ] Confirmar que el workflow termina verde y publica el artefacto de evidencia.
-- [ ] Revisar que el artefacto demuestra el mismo Input, la misma sala, la misma ventana y el mismo vídeo.
-- [ ] Adjuntar al PR únicamente el enlace al artefacto y el resumen sin secretos.
-- [ ] Mantener la PR en borrador/no fusionable mientras falte cualquiera de estas evidencias.
-- [ ] Después de aprobar Preview, preparar una verificación separada de Production con ventana de cambio, observabilidad, backups y rollback.
-
-**Criterio de cierre LIVE:** emisión real RTMPS/SRT + eventos de webhook reales + dos espectadores independientes con vídeo decodificado + desconexión + reconexión + cierre + replay oficial verificado por Input, videoId y ventana temporal.
-
-**No es criterio de cierre:** CI verde, build correcto, mock de webhook, sala creada, Live Input provisionado o URL de reproducción presente.
+**No es criterio de cierre:** CI verde, build correcto, mock de webhook, sala creada, token generado, Live Input provisionado o mera presencia de una URL de playback.
 
 ---
 
-## Registro de la ejecución
+## Registro de ejecución
 
-Completar sólo con identificadores operativos no secretos y marcas de tiempo. No pegar valores de autenticación.
+Completar sólo con identificadores operativos no secretos y timestamps. No pegar valores de autenticación.
 
-| Evidencia | Valor de la ejecución |
+| Evidencia | Resultado |
 | --- | --- |
 | Commit candidato | Pendiente |
-| Preview deployment | Pendiente |
+| Deployment Preview | Pendiente |
 | Room ID | Pendiente |
-| Input ID | Pendiente |
-| Video ID | Pendiente |
+| LiveKit Room | Pendiente |
+| Cloudflare Input ID | Pendiente |
+| Egress ID | Pendiente |
 | Connected UTC | Pendiente |
 | Disconnected UTC | Pendiente |
 | Reconnected UTC | Pendiente |
 | Final disconnected UTC | Pendiente |
+| Video ID | Pendiente |
 | Replay ready UTC | Pendiente |
 | Viewer 1 | Pendiente |
 | Viewer 2 | Pendiente |
 | CI commit final | Pendiente |
-| Artefacto de evidencia | Pendiente |
-| Responsable / fecha de aprobación | Pendiente |
+| Artefacto | Pendiente |
+| Responsable / fecha | Pendiente |
