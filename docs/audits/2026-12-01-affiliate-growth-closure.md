@@ -1,0 +1,192 @@
+# Credi Marketplace — Affiliate & Growth Closure
+
+**Date:** 2026-12-01  
+**Branch:** `feat/credi-affiliate-growth-closure`  
+**Base:** `main`  
+**Scope:** affiliate acquisition, referral links, click attribution, checkout hand-off, commissions, settlement, growth campaigns, social distribution and cross-platform launch gates.
+
+## Executive status
+
+This branch closes a concrete defect in public referral-click tracking and adds an idempotent first-party event ledger. It does **not** certify the whole commercial lifecycle. Production remains gated until the migration is applied and verified in a controlled release, the end-to-end scenarios below pass, and the financial / social integrations are proven with provider evidence.
+
+Never report a capability as complete merely because its route, table, UI, or draft record exists.
+
+## Implemented in this branch
+
+1. Adds `affiliate_referral_events`, with a unique per-affiliate idempotency key, optional product-link/session/visitor/user references, UTM dimensions, internal landing path and referrer host. Raw IP addresses are not stored.
+2. Adds `record_affiliate_referral_event(...)`, a SECURITY DEFINER RPC with an empty search_path, server-role-only execution, active-affiliate validation, active product-link validation, atomic event insertion and product-link click counter increment.
+3. Reworks `POST /api/affiliate` to use the server-only admin client for public referral resolution and the service-role-only RPC, apply a distributed rate limit, validate identifiers, avoid trusting caller-supplied affiliate status, and return a truthful deduplication result.
+4. Corrects the existing integration fixture to use `affiliates.code` rather than the non-existent `affiliates.referral_code`.
+5. Adds a schema/ACL integration check for the new event ledger.
+
+The route accepts `idempotency_key` in JSON or the `Idempotency-Key` header. Clients must reuse the same key when retrying the same logical event. The generated request-id fallback only protects execution within that request; it cannot deduplicate a separately retried request unless the client reuses a key.
+
+## Lifecycle acceptance contract
+
+### 1. Affiliate acquisition and approval
+
+Required states: `draft → submitted → under_review → approved | rejected | needs_information → suspended | terminated`.
+
+Acceptance:
+- authenticated applicant identity is bound server-side; never accept an arbitrary user_id from the browser;
+- one affiliate profile per eligible user and unique immutable referral code;
+- terms/policy version, timestamp and acceptance evidence stored;
+- eligibility, age, sanctions/KYC, country and tax requirements evaluated before activation where applicable;
+- reviewers have explicit permission, reason codes and immutable audit trail;
+- applicants cannot approve themselves, change approval state or set their own base commission;
+- suspension blocks new referral tracking and new commissions without deleting historical ledger entries;
+- rejection and re-application follow documented rules.
+
+**Not certified:** full application/reviewer state machine, identity/tax eligibility, policy acceptance UX and notification workflow.
+
+### 2. Link generation and destination
+
+Required:
+- affiliate-level and product-level links use cryptographically strong, collision-resistant codes;
+- destination is allowlisted internal Credi path; reject open redirects, protocol-relative paths and unsafe schemes;
+- canonical domain, HTTPS, deep links, UTM metadata and social preview metadata are consistent;
+- link ownership and product ownership are enforced server-side;
+- link deactivation immediately stops new attribution while preserving historic events;
+- commission override is visible as a proposed/approved rate and cannot be self-authorized by an affiliate.
+
+**Known gap:** existing affiliate link workspaces generate product links, but the checkout RPC currently accepts an affiliate code and calculates from the affiliate base rate. Product-level `commission_rate_override` is not yet proven to flow into order commission calculation. Do not market product-specific rates as effective until a transaction test proves the rate used in the ledger.
+
+### 3. Distribution and social sharing
+
+Existing product sharing supports WhatsApp, Facebook share dialog, X, Telegram, Pinterest, email, native share, and copy-link. Instagram and TikTok actions currently prepare/copy the link; they do not publish automatically.
+
+Acceptance:
+- every share URL retains the correct affiliate and product-link identifiers across listing, detail, cart, checkout and payment return;
+- previews use correct Open Graph title, image, description and canonical URL;
+- sponsored/affiliate disclosure is present and not hidden;
+- campaign content has moderation, policy checks and approval;
+- automated publication requires a connected account, official provider API permissions, token refresh, provider-specific publishing constraints and delivery receipts;
+- failed publication retries are idempotent and do not duplicate posts;
+- platform metrics are imported only from authorized provider APIs and clearly labelled by source/time.
+
+**Not certified:** automatic publishing, social account OAuth, provider delivery receipts, imported reach/engagement, and platform-specific conversion APIs.
+
+### 4. Click, visit and attribution
+
+This branch adds an idempotent server-side click event ledger. Acceptance for full attribution:
+- distinguish click, landing, signup, qualified lead, checkout-start, purchase, cancellation and refund;
+- first-touch and last-touch policy must be explicit, versioned and deterministic;
+- persist attribution through the authenticated checkout and order creation without trusting browser commission values;
+- support cross-device attribution only where the user explicitly authenticates and the policy permits it;
+- define attribution window, consent/legal basis, duplicate/bot filtering and direct-traffic override rules;
+- do not store raw IP addresses or unnecessary personal data;
+- use event IDs and provider event IDs for deduplication;
+- reconcile event totals with product-link counters and order facts.
+
+**Not certified:** full first/last-touch policy, cookie/consent-aware persistence across the entire funnel, bot quality filtering, signup attribution, and conversion reconciliation. The new route records a click when invoked; it does not by itself prove every landing page invokes it.
+
+### 5. Checkout conversion
+
+Required invariant:
+- order prices, currency, inventory, buyer, affiliate identity and commission are calculated server-side;
+- idempotency key reuse with a different request hash is rejected;
+- only paid/settled provider-confirmed orders generate payable commissions;
+- webhook signature, account/environment, currency, amount and order association are validated;
+- duplicate, delayed and out-of-order webhooks are safe;
+- self-referral, inactive affiliate, invalid product link and cancelled order never produce payable commission;
+- multi-item orders calculate the commission base under an explicit per-item eligible revenue policy;
+- partial refunds reverse only the affected commission basis.
+
+**Not certified:** complete checkout → Stripe webhook → paid order → attribution → ledger E2E, multi-item rate overrides and partial-refund cases.
+
+### 6. Commission engine
+
+Required ledger model:
+- immutable accrual, approval, reversal, adjustment and settlement entries;
+- rate snapshot, eligible base, currency, rounding policy, order/item, affiliate, attribution, source and policy version captured at calculation time;
+- currency precision and FX source/time documented; no implicit mixing of currencies;
+- commission rate changes apply prospectively only;
+- minimum payout, hold period, chargeback reserve and negative-balance rules documented;
+- database uniqueness and transaction boundaries prevent duplicate accrual;
+- front-end cannot set rate, amount, balance or status.
+
+**Known gap:** existing commission trigger and ledger need full review for idempotency, rate snapshot, attribution linkage and refund reversal. Estimated dashboard earnings are not proof of payable ledger balance.
+
+### 7. Settlement, wallet and refunds
+
+Required:
+- settlement batches have immutable IDs, period, currency, eligible ledger entries and reconciliation totals;
+- payout provider reference and idempotency key recorded;
+- payout state machine includes created, processing, paid, failed, cancelled and reversed;
+- retries never pay twice;
+- refund/chargeback creates compensating ledger entries; never edits historical amounts;
+- wallet is a projection of immutable journal/ledger entries, not a mutable browser-controlled number;
+- reconciliation compares order, Stripe balance transaction, commission ledger, settlement and payout;
+- maker-checker approval for high-risk/manual adjustments;
+- exportable evidence and audit trail.
+
+**Not certified:** real payout execution, settlement reconciliation, multi-currency payouts, failed payout recovery and complete refund/chargeback reversal. Keep real-money payouts disabled until these pass.
+
+### 8. Analytics and affiliate workspace
+
+Required dashboard metrics:
+- clicks, unique sessions, qualified visits, registrations, leads, checkout starts, paid conversions;
+- conversion rate with denominator definition;
+- gross sales, eligible sales, refunded sales, commission pending/approved/paid/reversed;
+- EPC, AOV, refund rate and campaign ROI only when source data is complete;
+- date range, timezone, currency and attribution model filters;
+- drill-down to event/order/ledger evidence with role-based access;
+- clear distinction between estimated, pending, approved and paid values;
+- data freshness and missing-source warnings.
+
+**Known gap:** current affiliate dashboard estimates earnings from order totals × base rate. It must be replaced or labelled as an estimate and reconciled against the authoritative commission ledger.
+
+## Remaining ecosystem closure — do not omit
+
+| Domain | Acceptance gate |
+|---|---|
+| Identity / RBAC | Auth, recovery, MFA, roles, permissions, session revocation and account lifecycle |
+| Seller onboarding | KYC/KYB, legal entity, beneficial owner, bank/payout details and country eligibility |
+| Marketplace | Product/service moderation, catalog, pricing, stock reservation, search, variants and returns |
+| B2B | RFQs, quotes, negotiation, awards, bulk pricing, tax and delivery terms |
+| Orders | State machine, immutable history, cancellations, partial fulfilment and refunds |
+| Payments | Stripe test/live separation, signed webhooks, idempotency, disputes and reconciliation |
+| Wallet | Double-entry journal, invariants, no negative unauthorized balance, reconciliation |
+| Tax | Country-specific VAT/sales tax, invoices, reverse charge and record retention reviewed by qualified advisers |
+| LIVE | Real publisher token, room authorization, viewer delivery, chat moderation, product overlays, replay and webhook proof |
+| Messaging | Delivery states, retries, spam controls, block/report and private-media authorization |
+| Notifications | User preferences, template version, provider receipt, retries and dead-letter handling |
+| Search / discovery | Ranking transparency, pagination, abuse resistance and no private data leakage |
+| Reviews / reputation | Verified transaction, one policy-compliant review, moderation and appeals |
+| AI / Credi Intelligence | Explicit tool permissions, tenant isolation, approvals for financial actions, audit logs and provider fallback |
+| Admin / support | Least privilege, maker-checker, impersonation controls, case audit and escalation |
+| Media / Storage | Private-by-default sensitive files, MIME/size limits, malware checks and signed URLs |
+| Privacy | Consent, data minimization, retention, access/export/deletion workflows and processor register |
+| Security | RLS adversarial tests, CSRF, SSRF, rate limits, secrets, dependency/SAST scans and incident response |
+| Reliability | Backups, restore drills, queues, retry policy, observability, SLOs and disaster recovery |
+| UX / accessibility | Mobile, keyboard, screen readers, contrast, loading/error/empty states and localization |
+| Growth | Referral disclosure, campaign moderation, share preview, channel attribution and anti-abuse controls |
+
+## Release gates
+
+A module is **READY** only when all are true:
+1. source change is merged into the selected principal repository;
+2. migration has been reviewed, backed up, applied to Preview and verified;
+3. automated tests pass against the same commit;
+4. E2E flow passes with isolated test accounts and provider test mode;
+5. security negative tests pass (cross-user access, tampering, replay, duplicate webhook);
+6. observability confirms the operation and no unresolved critical errors;
+7. Production deployment is READY on the exact approved commit;
+8. post-deploy smoke tests pass.
+
+Until then use one of: `IMPLEMENTED_UNVERIFIED`, `PARTIAL`, `BLOCKED`, `READY`. Never use `READY` based on a static code search.
+
+## Safe execution sequence
+
+1. Review this branch and run CI.
+2. Review migration diff and run it only in Preview after a fresh backup.
+3. Add client-side referral capture to every entry path and prove attribution survives product detail → checkout → order.
+4. Repair checkout to apply product-level rate policy and persist attribution snapshots.
+5. Make commission ledger accrual idempotent and add refund/chargeback compensating entries.
+6. Replace estimated earnings with ledger-backed metrics.
+7. Complete settlement/payout test-mode reconciliation.
+8. Add provider-backed social account publishing only after OAuth scopes and platform review are approved.
+9. Run the entire E2E matrix.
+10. Promote the exact certified commit through Vercel.
+
+No Production migration, real payment, payout, PR merge or deployment is performed by this branch.
