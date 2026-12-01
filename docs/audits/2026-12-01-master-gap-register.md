@@ -26,16 +26,16 @@ Del SQL extrae sentencias CREATE/ALTER TABLE, CREATE FUNCTION, CREATE POLICY y G
 
 | Elemento | `main` antes de esta rama | Rama de auditoría |
 |---|---:|---:|
-| Archivos del árbol | 861 | 878 |
-| Páginas App Router detectadas (incluye la página raíz) | 104 | 105 |
+| Archivos del árbol | 861 | 909 |
+| Páginas App Router detectadas (incluye la página raíz) | 104 | 107 |
 | API Route Handlers | 88 | 89 |
-| Migraciones SQL locales | 248 | 250 |
-| Archivos de pruebas detectados | 42 | 46 |
+| Migraciones SQL locales | 248 | 265 |
+| Archivos de pruebas detectados | 42 | 48 |
 | Componentes UI | 75 | 76 |
-| Workflows GitHub Actions | 9 | 10 |
+| Workflows GitHub Actions | 9 | 12 |
 | Funciones/archivos TypeScript bajo `supabase/functions` | 4 | 4 |
 
-La rama contiene **105 archivos page.tsx**: 104 rutas anidadas más la página raíz `src/app/page.tsx`. Contiene también 89 API handlers, 92 route handlers totales dentro de App Router, 250 migraciones SQL, 46 archivos de pruebas, 76 componentes y 10 workflows. El árbol de GitHub se consultó sin truncamiento. El generador produce la relación a nivel de método, tablas, RPC y migraciones candidatas; el workflow la vuelve a generar desde el código fuente.
+La rama contiene **107 archivos page.tsx**, 89 API handlers, 265 migraciones SQL, 48 archivos de pruebas, 76 componentes y 12 workflows. El árbol de GitHub se consultó sin truncamiento. El generador produce la relación a nivel de método, tablas, RPC y migraciones candidatas; el workflow la vuelve a generar desde el código fuente. Se recuperaron los 14 archivos de migración que faltaban en los catálogos remotos.
 
 ## 3. Estados normalizados
 
