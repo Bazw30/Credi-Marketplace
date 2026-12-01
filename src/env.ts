@@ -6,6 +6,7 @@ const nonEmptyString = z.string().trim().min(1, "El valor no puede estar vacío"
 const serverEnvSchema = z.object({
   SUPABASE_SECRET_KEY: nonEmptyString.optional(),
   SUPABASE_SERVICE_ROLE_KEY: nonEmptyString.optional(),
+  CREDI_RATE_LIMIT_HMAC_SECRET: nonEmptyString.optional(),
   DATABASE_URL: nonEmptyString.optional(),
   GEMINI_API_KEY: nonEmptyString.optional(),
   GEMINI_MODEL: nonEmptyString.optional(),
@@ -55,6 +56,7 @@ function readServerEnv(): ServerEnv {
   serverEnvCache = serverEnvSchema.parse({
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    CREDI_RATE_LIMIT_HMAC_SECRET: process.env.CREDI_RATE_LIMIT_HMAC_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_MODEL: process.env.GEMINI_MODEL,
@@ -106,6 +108,7 @@ function readPublicEnv(): PublicEnv {
 export const env = {
   get SUPABASE_SECRET_KEY() { return readServerEnv().SUPABASE_SECRET_KEY; },
   get SUPABASE_SERVICE_ROLE_KEY() { return readServerEnv().SUPABASE_SERVICE_ROLE_KEY; },
+  get CREDI_RATE_LIMIT_HMAC_SECRET() { return readServerEnv().CREDI_RATE_LIMIT_HMAC_SECRET; },
   get DATABASE_URL() { return readServerEnv().DATABASE_URL; },
   get GEMINI_API_KEY() { return readServerEnv().GEMINI_API_KEY; },
   get GEMINI_MODEL() { return readServerEnv().GEMINI_MODEL; },
