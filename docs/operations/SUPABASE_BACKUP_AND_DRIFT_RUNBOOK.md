@@ -37,6 +37,22 @@ Versiones exclusivas de Preview:
 
 La matriz exacta debe regenerarse desde el catálogo actual y los prefijos locales antes de ejecutar cambios. La diferencia de historial por sí sola no determina qué migración se debe promover: debe compararse su SQL, objetos afectados, dependencias, efectos sobre datos y reversibilidad.
 
+
+## Diferencias de esquema y Storage que requieren aceptación
+
+Consulta de solo lectura posterior a la recuperación documental:
+
+- Producción: 165 tablas públicas.
+- Preview: 166 tablas públicas.
+- Las 165 tablas comunes tenían los mismos nombres de columnas en el inventario comparado.
+- Preview tiene la tabla adicional `public.product_spatial_assets` (RLS activo y 4 políticas); Producción no la tiene.
+- Preview tiene el bucket `product-spatial` como público (50 MiB, MIME glTF/octet-stream/PNG); Producción no lo tiene.
+- Ambos entornos muestran `marketplace-media` (público, 500 MiB), `kyc-documents` (privado, 10 MiB) y `kyb-documents` (privado, 10 MiB). La consulta de historial de Producción no encontró una migración que contenga el identificador `kyb-documents`; se debe rastrear si fue creado manualmente o con otra migración.
+- El bucket `product-spatial` es público, lo que puede permitir descarga por URL pública al margen de la política RLS de lectura de la tabla. Antes de promover el módulo, definir si solo deben distribuirse modelos aprobados/publicados o si debe utilizarse un bucket privado con URLs firmadas.
+- La tabla espacial de Preview mostraba privilegios DML a nivel ACL para anon, aunque sus políticas RLS no conceden filas de escritura a anon. Esta rama añade una migración de hardening y un test SQL para retirar esos permisos excesivos; no se ha aplicado en Preview ni Producción.
+
+Los detalles y SQL exactos están en `docs/operations/SUPABASE_MIGRATION_RECONCILIATION.md`.
+
 ## 3. Crear los tres respaldos de ambos proyectos
 
 El script Windows está en `scripts/backup-supabase-projects.ps1`. Requisitos:
