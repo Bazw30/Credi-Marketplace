@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     }
 
     let resolvedAffiliateId = affiliateId
+    let resolvedProductId: string | null = productId || null
     let resolvedProductLinkId: string | null = null
 
     if (productLinkCode) {
@@ -92,6 +93,7 @@ export async function POST(request: Request) {
       if (error || !link?.is_active) return json({ success: false, error: 'Enlace de afiliado no válido.', code: 'AFFILIATE_LINK_NOT_FOUND' }, 404)
       if (productId && productId !== link.product_id) return json({ success: false, error: 'El enlace no corresponde al producto indicado.', code: 'AFFILIATE_PRODUCT_MISMATCH' }, 409)
       resolvedAffiliateId = link.affiliate_id
+      resolvedProductId = link.product_id
       resolvedProductLinkId = link.id
     } else {
       if (!resolvedAffiliateId) {
@@ -115,6 +117,7 @@ export async function POST(request: Request) {
           .maybeSingle()
         if (error || !link) return json({ success: false, error: 'El afiliado no tiene un enlace activo para este producto.', code: 'AFFILIATE_PRODUCT_LINK_NOT_FOUND' }, 404)
         resolvedProductLinkId = link.id
+        resolvedProductId = productId
       }
     }
 
@@ -126,11 +129,11 @@ export async function POST(request: Request) {
       .maybeSingle()
     if (affiliateError || !affiliate) return json({ success: false, error: 'El afiliado no está activo.', code: 'AFFILIATE_NOT_ACTIVE' }, 404)
 
-    if (resolvedProductLinkId) {
+    if (resolvedProductLinkId && resolvedProductId) {
       const { data: product, error: productError } = await admin
         .from('products')
         .select('id,is_active')
-        .eq('id', productId || (await admin.from('affiliate_product_links').select('product_id').eq('id', resolvedProductLinkId).single()).data?.product_id)
+        .eq('id', resolvedProductId)
         .maybeSingle()
       if (productError || !product?.is_active) {
         return json({ success: false, error: 'El producto vinculado ya no está disponible.', code: 'AFFILIATE_PRODUCT_NOT_ACTIVE' }, 409)
