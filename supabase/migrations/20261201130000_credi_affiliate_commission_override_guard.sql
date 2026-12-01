@@ -4,7 +4,7 @@ create or replace function public.guard_affiliate_commission_override()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.commission_rate_override is distinct from old.commission_rate_override
-     and coalesce(auth.role(), '') <> 'service_role'
+     and coalesce(auth.jwt() ->> 'role', '') <> 'service_role'
      and not coalesce(public.is_admin(), false) then
     raise exception 'affiliate_commission_override_requires_admin' using errcode = '42501';
   end if;
