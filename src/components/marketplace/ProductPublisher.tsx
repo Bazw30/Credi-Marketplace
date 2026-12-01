@@ -7,6 +7,7 @@ import MarketplaceMediaUploader from "@/components/media/MarketplaceMediaUploade
 import type { UploadedMarketplaceMedia } from "@/lib/storage/marketplace-media"
 import ProductPublishCopilot, { type ProductSuggestion } from "@/components/marketplace/ProductPublishCopilot"
 import { createClient } from "@/lib/supabase/client"
+import { extractSpatialVideoFrames } from "@/lib/spatial/extract-video-frames"
 
 const CATEGORIES = ["Electrónica", "Moda", "Hogar", "Belleza", "Alimentos", "Educación", "Servicios", "Salud y bienestar", "Automoción", "Construcción", "Profesionales", "Otros"]
 const MAX_DESCRIPTION = 12000
@@ -40,10 +41,15 @@ export default function ProductPublisher() {
   const [channels, setChannels] = useState<Record<Channel, boolean>>({ marketplace: true, catalog: true, b2b: true, feed: false, story: false, sale: true })
   const [publishing, setPublishing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [generateModel3D, setGenerateModel3D] = useState(false)
+  const [generateTextModel, setGenerateTextModel] = useState(false)
+  const [textModelPrompt, setTextModelPrompt] = useState("")
+  const [generateDepthMap, setGenerateDepthMap] = useState(false)
 
   const draft = useMemo(() => ({ title, description, category, price, stock, country: "", audience }), [title, description, category, price, stock, audience])
   const images = media.filter((item) => item.kind === "image")
   const videos = media.filter((item) => item.kind === "video")
+  const models = media.filter((item) => item.kind === "model")
 
   function applySuggestion(value: ProductSuggestion) {
     setTitle(value.title)
@@ -71,6 +77,9 @@ export default function ProductPublisher() {
     if (!Number.isInteger(numericStock) || numericStock < 0) return setMessage(offeringType === "service" ? "Introduce una capacidad o disponibilidad válida." : "Introduce un stock válido.")
     if (!images.length) return setMessage("Añade al menos una imagen para identificar la oferta.")
     if (videos.length > 1) return setMessage("Puedes asociar como máximo un vídeo principal.")
+    if (models.length > 1) return setMessage("Puedes asociar como máximo un modelo GLB principal.")
+    if (generateModel3D && generateTextModel) return setMessage("Selecciona una sola vía de generación 3D por publicación: fotografías/vídeo o descripción de texto.")
+    if (generateTextModel && (textModelPrompt.trim().length < 3 || textModelPrompt.trim().length > 600)) return setMessage("La descripción para generar el modelo 3D debe tener entre 3 y 600 caracteres.")
     if (!Object.values(channels).some(Boolean)) return setMessage("Activa al menos un canal comercial.")
 
     setPublishing(true)
@@ -98,14 +107,95 @@ export default function ProductPublisher() {
       const { error: inventoryError } = await supabase.from("inventory").upsert({ product_id: createdProduct.id, available_quantity: numericStock }, { onConflict: "product_id" })
       if (inventoryError) throw inventoryError
 
-      setMessage(`${offeringType === "service" ? "Servicio" : "Bien"} registrado correctamente. Canales: ${Object.entries(channels).filter(([, enabled]) => enabled).map(([key]) => CHANNELS.find((item) => item.key === key)?.label).filter(Boolean).join(", ")}.`)
+      // Spatial processing is deliberately optional and never blocks the commercial listing.
+      const spatialNotices: string[] = []
+      const spatialEndpoint = `/api/products/${encodeURIComponent(createdProduct.id)}/spatial`
+      if (models[0]) {
+        try {
+          const response = await fetch(spatialEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "register-model", storagePath: models[0].path }),
+          })
+          if (!response.ok) spatialNotices.push("El producto se publicó, pero no se pudo registrar el GLB. Revisa el archivo en Inventario.")
+        } catch {
+          spatialNotices.push("El producto se publicó; el registro del GLB quedó pendiente.")
+        }
+      } else if (generateModel3D) {
+        try {
+          let modelImages: string[] = []
+          let sourceType: "photo" | "multi-image" | "video" = "photo"
+          if (videos[0]) {
+            try {
+              modelImages = await extractSpatialVideoFrames(videos[0].url, 4)
+              sourceType = "video"
+            } catch {
+              spatialNotices.push("No se pudieron leer fotogramas del vídeo; se intentará generar el modelo con las fotos.")
+            }
+          }
+          if (modelImages.length < 2) {
+            modelImages = images.slice(0, 4).map((item) => item.url)
+            sourceType = modelImages.length === 1 ? "photo" : "multi-image"
+          }
+          if (!modelImages.length) {
+            spatialNotices.push("No hay suficientes imágenes para iniciar la generación 3D.")
+          } else {
+            const response = await fetch(spatialEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "model", sourceType, images: modelImages }),
+            })
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}))
+              throw new Error(typeof data.error === "string" ? data.error : "El proveedor 3D rechazó la tarea.")
+            }
+          }
+        } catch (error) {
+          spatialNotices.push(error instanceof Error ? error.message : "La generación 3D no pudo iniciarse.")
+        }
+      }
+      if (generateTextModel && offeringType === "product") {
+        try {
+          const response = await fetch(spatialEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "text-model", prompt: textModelPrompt.trim() }),
+          })
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw new Error(typeof data.error === "string" ? data.error : "Meshy no pudo iniciar la generación desde texto.")
+          }
+        } catch (error) {
+          spatialNotices.push(error instanceof Error ? error.message : "La generación 3D desde texto no pudo iniciarse.")
+        }
+      }
+      if (generateDepthMap && images[0]) {
+        try {
+          const response = await fetch(spatialEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "depth", imageUrl: images[0].url }),
+          })
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw new Error(typeof data.error === "string" ? data.error : "El estimador de profundidad no está disponible.")
+          }
+        } catch (error) {
+          spatialNotices.push(error instanceof Error ? error.message : "No se pudo crear el mapa de profundidad.")
+        }
+      }
+
+      const channelSummary = Object.entries(channels).filter(([, enabled]) => enabled).map(([key]) => CHANNELS.find((item) => item.key === key)?.label).filter(Boolean).join(", ")
+      setMessage(`${offeringType === "service" ? "Servicio" : "Bien"} registrado correctamente. Canales: ${channelSummary}.${spatialNotices.length ? " Pendiente espacial: " + spatialNotices.join(" ") : ""}`)
       setTitle("")
       setDescription("")
       setPrice("")
       setStock("1")
       setAudience("")
+      setTextModelPrompt("")
       setMedia([])
-      router.push("/inventario")
+      const needsSpatialReview = Boolean(models[0] || generateModel3D || generateTextModel || generateDepthMap)
+      router.push(needsSpatialReview ? `/products/${encodeURIComponent(createdProduct.id)}` : "/inventario")
       router.refresh()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible registrar la oferta.")
@@ -152,16 +242,57 @@ export default function ProductPublisher() {
 
             <div className="mt-8 border-t border-[var(--border)] pt-8">
               <div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">01 · Imágenes</p><h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Galería profesional</h2><p className="mt-1 text-xs text-[var(--muted)]">La primera imagen será la portada.</p></div><ImagePlus className="hidden size-6 text-[var(--primary)] sm:block" /></div>
-              <MarketplaceMediaUploader kind="image" maxFiles={8} value={images} onChange={(next) => setMedia([...next, ...videos])} />
+              <MarketplaceMediaUploader kind="image" maxFiles={8} value={images} onChange={(next) => setMedia([...next, ...videos, ...models])} />
             </div>
 
             <div className="mt-8 border-t border-[var(--border)] pt-8">
               <div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">02 · Vídeo</p><h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Demostración del producto o servicio</h2><p className="mt-1 text-xs text-[var(--muted)]">Añade un vídeo principal para venta, catálogo y B2B.</p></div><Video className="hidden size-6 text-[var(--primary)] sm:block" /></div>
-              <MarketplaceMediaUploader kind="video" maxFiles={1} multiple={false} value={videos} onChange={(next) => setMedia([...images, ...next])} />
+              <MarketplaceMediaUploader kind="video" maxFiles={1} multiple={false} value={videos} onChange={(next) => setMedia([...images, ...next, ...models])} />
             </div>
 
+            {offeringType === "product" && (
+              <div className="mt-8 border-t border-[var(--border)] pt-8">
+                <div className="mb-4">
+                  <p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">03 · Experiencia espacial</p>
+                <h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Dale volumen a tu producto</h2>
+                <p className="mt-1 text-sm leading-6 text-[var(--muted)]">Sube un modelo GLB propio o solicita generación a partir de tus fotos/vídeo. También puedes crear un mapa de profundidad para paralaje 2.5D.</p>
+              </div>
+              <MarketplaceMediaUploader kind="model" maxFiles={1} multiple={false} value={models} onChange={(next) => setMedia([...images, ...videos, ...next])} />
+              <div className="mt-4 grid gap-3">
+                <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
+                  <input type="checkbox" checked={generateModel3D} onChange={(event) => setGenerateModel3D(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
+                  <span><span className="block text-sm font-black text-[var(--foreground)]">Generar modelo 3D automáticamente</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Usa la primera foto o hasta cuatro vistas; si adjuntas un vídeo, extrae fotogramas. Requiere MESHY_API_KEY y consume créditos del proveedor.</span></span>
+                </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
+                  <input type="checkbox" checked={generateTextModel} onChange={(event) => setGenerateTextModel(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
+                  <span><span className="block text-sm font-black text-[var(--foreground)]">Generar modelo 3D desde texto</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Crea primero una malla preliminar y permite aplicar después materiales y mapas PBR. Requiere MESHY_API_KEY y consume créditos de Meshy.</span></span>
+                </label>
+                {generateTextModel && (
+                  <label className="block rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface-secondary)] p-4 text-sm font-bold text-[var(--foreground)]">
+                    Describe el modelo 3D
+                    <textarea
+                      value={textModelPrompt}
+                      onChange={(event) => setTextModelPrompt(event.target.value)}
+                      rows={4}
+                      minLength={3}
+                      maxLength={600}
+                      required={generateTextModel}
+                      placeholder="Ej. Un objeto fantástico con cuerpo, materiales, colores, proporciones y detalles visibles…"
+                      className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm font-normal text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+                    />
+                    <span className="mt-1 block text-right text-[10px] font-normal text-[var(--muted)]">{textModelPrompt.length} / 600</span>
+                  </label>
+                )}
+                <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
+                  <input type="checkbox" checked={generateDepthMap} onChange={(event) => setGenerateDepthMap(event.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
+                  <span><span className="block text-sm font-black text-[var(--foreground)]">Generar mapa de profundidad IA</span><span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Crea una profundidad relativa desde la primera imagen. Requiere el servicio Credi Depth Estimator desplegado.</span></span>
+                </label>
+                </div>
+              </div>
+            )}
+
             <div className="mt-8 border-t border-[var(--border)] pt-8">
-              <div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">03 · Distribución</p><h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Activa tus canales comerciales</h2><p className="mt-1 text-sm text-[var(--muted)]">B2B está disponible como canal de publicación desde el mismo activo. Los controles se guardan junto con la oferta.</p></div>
+              <div><p className="text-xs font-black uppercase tracking-[.18em] text-[var(--primary)]">04 · Distribución</p><h2 className="mt-1 text-xl font-black text-[var(--foreground)]">Activa tus canales comerciales</h2><p className="mt-1 text-sm text-[var(--muted)]">B2B está disponible como canal de publicación desde el mismo activo. Los controles se guardan junto con la oferta.</p></div>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {CHANNELS.map(({ key, label, description: channelDescription, icon: Icon }) => <button key={key} type="button" onClick={() => toggleChannel(key)} aria-pressed={channels[key]} className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${channels[key] ? "border-[var(--primary)] bg-[var(--surface-secondary)]" : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-secondary)]"}`}><span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${channels[key] ? "bg-[var(--primary)] text-white" : "bg-[var(--surface-secondary)] text-[var(--muted)]"}`}><Icon className="size-4" /></span><span className="min-w-0"><span className="block text-sm font-black text-[var(--foreground)]">{label}</span><span className="mt-1 block text-[11px] leading-5 text-[var(--muted)]">{channelDescription}</span></span><span className="ml-auto text-[10px] font-black uppercase tracking-wider text-[var(--primary)]">{channels[key] ? "Activo" : "Inactivo"}</span></button>)}
               </div>

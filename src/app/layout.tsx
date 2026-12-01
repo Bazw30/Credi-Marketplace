@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/styles/premium-form-surfaces.css";
 import "@/styles/readability.css";
+import "@/styles/credi-spatial-engine.css";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MarketplaceAtmosphere from "@/components/layout/MarketplaceAtmosphere";
 import CrediCallManager from "@/components/chat/CrediCallManager";
+import CrediSpatialEngine from "@/components/spatial/CrediSpatialEngine";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -57,6 +59,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </div>
                 <VercelTelemetry />
                 <CrediCallManager />
+                <CrediSpatialEngine />
               </CartProvider>
             </AuthProvider>
           </RegionProvider>

@@ -1,0 +1,134 @@
+/* Credi Spatial Engine — progressive, GPU-friendly 2.5D surfaces */
+:root {
+  --credi-device-tilt-x: 0deg;
+  --credi-device-tilt-y: 0deg;
+  --credi-device-depth-x: 0px;
+  --credi-device-depth-y: 0px;
+}
+
+[data-credi-spatial="true"] {
+  --credi-tilt-x: 0deg;
+  --credi-tilt-y: 0deg;
+  --credi-depth-x: 0px;
+  --credi-depth-y: 0px;
+  --credi-light-x: 50%;
+  --credi-light-y: 50%;
+  position: relative;
+  isolation: isolate;
+  transform: perspective(1100px) rotateX(var(--credi-tilt-x)) rotateY(var(--credi-tilt-y)) translate3d(0, 0, 0);
+  transform-style: preserve-3d;
+  transition: transform 260ms cubic-bezier(.2,.7,.2,1), box-shadow 260ms ease;
+  will-change: auto;
+}
+
+[data-credi-spatial="true"][data-credi-spatial-active="true"]:hover {
+  box-shadow: 0 18px 42px rgb(15 23 42 / .13);
+}
+
+[data-credi-spatial="true"]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(360px circle at var(--credi-light-x) var(--credi-light-y), rgb(255 255 255 / .24), transparent 62%);
+  transition: opacity 240ms ease;
+}
+
+[data-credi-spatial="true"][data-credi-spatial-active="true"]:hover::after {
+  opacity: 1;
+}
+
+[data-credi-spatial="true"] > * {
+  transform: translate3d(var(--credi-depth-x), var(--credi-depth-y), 0);
+  transition: transform 260ms cubic-bezier(.2,.7,.2,1);
+}
+
+[data-credi-spatial="true"] a:focus-visible,
+[data-credi-spatial="true"] button:focus-visible {
+  outline-offset: 3px;
+}
+
+.credi-spatial-control {
+  position: fixed;
+  z-index: 80;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.credi-spatial-toggle {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgb(255 255 255 / .45);
+  border-radius: 999px;
+  padding: 0 14px;
+  background: rgb(15 23 42 / .88);
+  color: white;
+  box-shadow: 0 8px 28px rgb(15 23 42 / .2);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 750;
+  pointer-events: auto;
+  transition: background 180ms ease, transform 180ms ease;
+}
+
+.credi-spatial-toggle:hover { background: rgb(30 41 59 / .96); transform: translateY(-1px); }
+.credi-spatial-toggle[aria-pressed="true"] { background: #075985; }
+.credi-spatial-toggle:focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
+
+.credi-spatial-status {
+  max-width: min(280px, calc(100vw - 28px));
+  border-radius: 10px;
+  padding: 7px 10px;
+  background: rgb(15 23 42 / .9);
+  color: white;
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  [data-credi-spatial="true"][data-credi-spatial-active="true"] {
+    transform: perspective(1100px) rotateX(var(--credi-device-tilt-x)) rotateY(var(--credi-device-tilt-y));
+  }
+  [data-credi-spatial="true"][data-credi-spatial-active="true"] > * {
+    transform: translate3d(var(--credi-device-depth-x), var(--credi-device-depth-y), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-credi-spatial="true"],
+  [data-credi-spatial="true"] > *,
+  [data-credi-spatial="true"]::after,
+  .credi-spatial-toggle {
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  [data-credi-spatial="true"]::after { display: none; }
+  .credi-spatial-control { display: none; }
+}
+
+@media (max-width: 640px) {
+  .credi-spatial-toggle { min-height: 40px; padding-inline: 12px; }
+}
+
+
+/* Product 3D / depth viewer canvas behavior */
+.credi-spatial-viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.credi-spatial-viewer canvas.is-dragging { cursor: grabbing; }

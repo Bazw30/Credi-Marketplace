@@ -49,6 +49,7 @@ import {
 } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/client';
+import ProductSpatialPanel from '@/components/spatial/ProductSpatialPanel';
 
 const supabase = createClient();
 
@@ -606,6 +607,7 @@ export default function ProductDetailPage() {
                   ))}
               </div>
             )}
+            <ProductSpatialPanel productId={product.id} title={product.title} imageUrl={currentImage} />
           </section>
 
           {/* =================================================
