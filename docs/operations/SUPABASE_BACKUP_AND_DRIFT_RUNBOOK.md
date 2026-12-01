@@ -64,7 +64,11 @@ El script genera para cada proyecto:
 - `data.sql` con `--use-copy --data-only` y exclusión de los objetos vectoriales administrados indicados por Supabase.
 - `manifest.json` con versión CLI, timestamp, tamaños y SHA-256 de los archivos.
 
-La salida se guarda bajo `%USERPROFILE%\CrediBackups\`, fuera del repositorio. El script no imprime ni guarda las cadenas de conexión.
+La salida se guarda bajo `%USERPROFILE%\CrediBackups\`, fuera del repositorio. Selecciona una ruta en un volumen cifrado (por ejemplo, BitLocker) o utiliza el workflow cifrado si está configurado. El script no imprime ni guarda las cadenas de conexión.
+
+### Alcance que no se debe confundir con respaldo total
+
+El comando oficial `supabase db dump` filtra esquemas administrados por Supabase, entre ellos `auth` y `storage`, además de esquemas de extensiones. En consecuencia, los tres archivos SQL no contienen por sí solos todos los datos internos de Auth ni los objetos binarios de Storage. Para una recuperación integral también debe existir una estrategia validada de backups administrados/PITR para los datos gestionados por Supabase, exportación separada de Storage objects y respaldo de Edge Functions, configuración Auth, secretos y webhooks. No declarar un DR/restore completo basándose únicamente en los tres SQL dumps.
 
 Referencia oficial: [Supabase — Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) y [CLI db dump](https://supabase.com/docs/reference/cli/supabase-db-dump).
 
