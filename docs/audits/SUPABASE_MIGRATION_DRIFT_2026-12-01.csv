@@ -261,5 +261,6 @@ version,production,preview,local_file,classification,migration_name,local_path
 "20261126225704","NO","YES","YES","PREVIEW_ONLY","fix_kyc_case_variable_ambiguity","supabase/migrations/20261126225704_fix_kyc_case_variable_ambiguity.sql"
 "20261126225706","YES","NO","YES","PRODUCTION_ONLY","fix_kyc_case_variable_ambiguity","supabase/migrations/20261126225706_fix_kyc_case_variable_ambiguity.sql"
 "20261130123250","NO","YES","YES","PREVIEW_ONLY","credi_spatial_assets","supabase/migrations/20261130123250_credi_spatial_assets.sql"
-"20261201130000","NO","NO","YES","LOCAL_ONLY","","supabase/migrations/20261201130000_credi_credit_business_intake_human_review.sql"
-"20261201140000","NO","NO","YES","LOCAL_ONLY","","supabase/migrations/20261201140000_remove_raw_ip_from_audit_and_rate_limits.sql"
+"20261201130000","NO","NO","YES","LOCAL_ONLY","credi_credit_business_intake_human_review","supabase/migrations/20261201130000_credi_credit_business_intake_human_review.sql"
+"20261201140000","NO","NO","YES","LOCAL_ONLY","remove_raw_ip_from_audit_and_rate_limits","supabase/migrations/20261201140000_remove_raw_ip_from_audit_and_rate_limits.sql"
+"20261201150000","NO","NO","YES","LOCAL_ONLY","credi_spatial_assets_anon_acl_hardening","supabase/migrations/20261201150000_credi_spatial_assets_anon_acl_hardening.sql"
