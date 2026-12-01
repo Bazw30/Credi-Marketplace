@@ -143,9 +143,9 @@ function sqlObjects(sql) {
 }
 
 const allFiles = walk(ROOT).map(rel);
-const apiFiles = walk(API).filter((file) => /\/route\.(ts|js)$/.test(file));
-const pageFiles = walk(APP).filter((file) => /\/page\.(tsx|jsx|ts|js)$/.test(file));
-const migrationFiles = walk(MIGRATIONS).filter((file) => /\.sql$/i.test(file));
+const apiFiles = walk(API).filter((file) => /\/route\.(ts|js)$/.test(file)).map(rel);
+const pageFiles = walk(APP).filter((file) => /\/page\.(tsx|jsx|ts|js)$/.test(file)).map(rel);
+const migrationFiles = walk(MIGRATIONS).filter((file) => /\.sql$/i.test(file)).map(rel);
 const testFiles = allFiles.filter((file) =>
   /(^|\/)(tests?|__tests__)\//i.test(file) ||
   /\.((test|spec)\.(ts|tsx|js|jsx|sql))$/i.test(file)
@@ -180,8 +180,8 @@ const moduleSummaries = new Map(MODULES.map((name) => [name, {
 }]));
 
 for (const file of apiFiles) {
-  const pathValue = routePath(file, API, "/api");
-  const source = fs.readFileSync(file, "utf8");
+  const pathValue = routePath(file, "src/app/api", "/api");
+  const source = fs.readFileSync(path.join(ROOT, file), "utf8");
   const mod = moduleFor(pathValue + " " + file);
   const methods = unique([...source.matchAll(/export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g)].map((m) => m[1]));
   const tables = unique([...source.matchAll(/\.from\(\s*["']([a-z_][\w]*)["']\s*\)/gi)].map((m) => m[1].toLowerCase()));
@@ -221,7 +221,7 @@ for (const file of apiFiles) {
 }
 
 for (const file of pageFiles) {
-  const route = routePath(file, APP, "");
+  const route = routePath(file, "src/app", "");
   const mod = moduleFor(route + " " + file);
   const s = moduleSummaries.get(mod);
   s.pages.push(route || "/");
