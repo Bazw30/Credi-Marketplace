@@ -48,8 +48,33 @@ El script Windows está en `scripts/backup-supabase-projects.ps1`. Requisitos:
 En la misma sesión de PowerShell, define las variables sin escribirlas en archivos del repositorio:
 
 ```powershell
-$env:CREDI_PRODUCTION_DB_URL = Read-Host "Connection string PostgreSQL de Producción"
-$env:CREDI_PREVIEW_DB_URL = Read-Host "Connection string PostgreSQL de Preview"
+function Set-ProcessSecretFromPrompt {
+    param([Parameter(Mandatory=$true)][string]$Name, [Parameter(Mandatory=$true)][string]$Prompt)
+    $secure = Read-Host $Prompt -AsSecureString
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        [Environment]::SetEnvironmentVariable(
+            $Name,
+            [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer),
+            "Process"
+        )
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        $secure.Dispose()
+    }
+}
+
+Set-ProcessSecretFromPrompt -Name "CREDI_PRODUCTION_DB_URL" -Prompt "Connection string PostgreSQL de Producción"
+Set-ProcessSecretFromPrompt -Name "CREDI_PREVIEW_DB_URL" -Prompt "Connection string PostgreSQL de Preview"
+
+try {
+    pwsh -NoProfile -File .\\scripts\\backup-supabase-projects.ps1
+}
+finally {
+    Remove-Item Env:CREDI_PRODUCTION_DB_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:CREDI_PREVIEW_DB_URL -ErrorAction SilentlyContinue
+}
 ```
 
 Ejecuta:
