@@ -80,7 +80,8 @@ foreach ($project in $projects) {
         files = $files
         restore_tested = $false
         notes = @(
-            "Database dumps only; Storage objects, Edge Functions, Auth provider configuration, secrets and external webhooks require separate backup procedures.",
+            "The Supabase CLI filters managed schemas including auth and storage; these SQL dumps alone are not a full Auth or Storage recovery. Export/restore managed Auth data and Storage objects through a separately validated supported procedure.",
+            "Edge Functions, Auth provider settings, secrets, DNS and external webhooks require separate backup procedures.",
             "Restore into an isolated disposable target before treating this snapshot as a verified recovery point."
         )
     }
