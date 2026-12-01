@@ -33,8 +33,8 @@ const gates: Gate[] = [
     title: "Respaldos de Producción y Preview",
     area: "roles.sql · schema.sql · data.sql",
     state: "blocked",
-    evidence: "Todavía no existen seis exportaciones verificadas ni pruebas de restauración. El script local está preparado.",
-    acceptance: "Tres archivos por proyecto, tamaños y SHA-256 verificados, restauración aislada aprobada.",
+    evidence: "Todavía no existen seis exportaciones verificadas ni pruebas de restauración. El script local está preparado; el dump CLI excluye esquemas administrados Auth/Storage, que requieren recuperación separada.",
+    acceptance: "roles/schema/data con hashes, restore aislado, estrategia validada de Auth administrado/PITR, exportación/restauración de Storage objects y configuración externa."
   },
   {
     id: "migrations",
