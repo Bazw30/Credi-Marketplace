@@ -26,11 +26,7 @@ const errorResponse = (error: string, status: number, code: string) =>
 function credentials(input: Awaited<ReturnType<typeof getLiveInput>>) {
   return {
     inputId: input.uid,
-    rtmps: input.rtmps || null,
-    srt: input.srt || null,
     playback: input.playback || null,
-    webRTC: input.webRTC || null,
-    webRTCPlayback: input.webRTCPlayback || null,
     status: input.status || null,
     statusCategory: classifyLiveInputStatus(input.status),
     enabled: input.enabled,
@@ -188,8 +184,8 @@ export async function POST(request: Request) {
           state: classifyLiveInputStatus(input.status),
           status: input.status || 'unknown',
           ingest: {
-            rtmps: Boolean(input.rtmps?.url && input.rtmps?.streamKey),
-            srt: Boolean(input.srt?.url && input.srt?.streamId && input.srt?.passphrase),
+            livekitEgress: Boolean(metadata.livekit_egress_id)
+              && ['starting', 'active', 'egress_starting', 'egress_active'].includes(String(metadata.livekit_egress_state || '').toLowerCase()),
           },
           playback: {
             hls: Boolean(input.playback?.hls),
