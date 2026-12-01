@@ -20,7 +20,7 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Identity & Access | 2 | 10 | 3 | 11 | 27 | 4 | Security owner + Platform Engineering |
 | Marketplace & Catalog | 5 | 12 | 13 | 0 | 24 | 1 | Marketplace product owner + Engineering |
 | Orders & Inventory | 2 | 3 | 7 | 2 | 16 | 4 | Commerce domain owner |
-| Payments, Wallet & Settlement | 14 | 4 | 42 | 38 | 58 | 6 | Finance/Payments owner + Security |
+| Payments, Wallet & Settlement | 14 | 4 | 41 | 37 | 54 | 6 | Finance/Payments owner + Security |
 | Affiliate Growth | 1 | 4 | 36 | 17 | 21 | 2 | Growth product owner |
 | B2B & Negotiation | 11 | 7 | 19 | 12 | 23 | 0 | B2B product owner |
 | Credi LIVE & Chat | 7 | 2 | 34 | 30 | 43 | 2 | Realtime/Media owner |
