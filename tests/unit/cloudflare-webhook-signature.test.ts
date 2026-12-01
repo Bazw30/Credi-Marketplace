@@ -5,7 +5,7 @@ import { verifyCloudflareStreamWebhookSignature } from "@/lib/cloudflare/webhook
 
 describe("Cloudflare Stream webhook signature", () => {
   const secret = "credi-cloudflare-test-webhook-secret";
-  const timestamp = 1_798_000_000;
+  const timestamp = 1_796_150_000;
   const nowMs = timestamp * 1000;
   const rawBody = JSON.stringify({
     data: {
