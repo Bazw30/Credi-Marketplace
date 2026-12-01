@@ -10,12 +10,13 @@ function requiredStripeKey(): string {
   return value;
 }
 
-export async function stripeRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function stripeRequest<T>(path: string, init: RequestInit = {}, idempotencyKey?: string): Promise<T> {
   const response = await fetch(`${STRIPE_API}${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${requiredStripeKey()}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       ...(init.headers ?? {}),
     },
     cache: "no-store",

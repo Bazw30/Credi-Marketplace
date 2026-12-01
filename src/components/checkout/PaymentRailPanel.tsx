@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useMemo, useState } from 'react'
+import { FormEvent, useMemo, useRef, useState } from 'react'
 
 const rails = [
   ['stripe', 'Stripe'], ['crypto', 'Crypto'], ['bank_transfer', 'Bank transfer'], ['wallet', 'Wallet'], ['manual', 'Manual'],
@@ -14,6 +14,7 @@ export default function PaymentRailPanel() {
   const [orderId, setOrderId] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [loading, setLoading] = useState(false)
+  const intentRef = useRef<{ fingerprint: string; key: string } | null>(null)
   const label = useMemo(() => rails.find(([key]) => key === method)?.[1] || method, [method])
 
   async function submit(event: FormEvent) {
@@ -23,7 +24,11 @@ export default function PaymentRailPanel() {
     const id = orderId.trim()
     try {
       if (!id) throw new Error('Introduce el UUID de una orden pendiente.')
-      const key = crypto.randomUUID()
+      const fingerprint = `${method}:${id}`
+      if (!intentRef.current || intentRef.current.fingerprint !== fingerprint) {
+        intentRef.current = { fingerprint, key: crypto.randomUUID() }
+      }
+      const key = intentRef.current.key
       const endpoint = method === 'stripe' ? '/api/checkout' : '/api/payments/rails'
       const response = await fetch(endpoint, {
         method: 'POST',

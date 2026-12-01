@@ -30,7 +30,8 @@ export async function POST(request: Request) {
   try { body = await request.json() as Record<string, unknown> } catch { return json({ error: 'INVALID_JSON' }, 400) }
 
   const method = normalizePaymentMethod(body.method_type)
-  const idempotencyKey = typeof body.idempotency_key === 'string' && body.idempotency_key.trim() ? body.idempotency_key.trim().slice(0, 200) : crypto.randomUUID()
+  const idempotencyKey = typeof body.idempotency_key === 'string' && body.idempotency_key.trim() ? body.idempotency_key.trim().slice(0, 200) : null
+  if (!idempotencyKey || idempotencyKey.length < 16) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400)
   const clientReference = typeof body.client_reference === 'string' ? body.client_reference.trim().slice(0, 200) : null
   const orderId = typeof body.order_id === 'string' && body.order_id ? body.order_id : null
   if (!orderId) return json({ error: 'ORDER_ID_REQUIRED' }, 400)

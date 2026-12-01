@@ -4,6 +4,10 @@ import { createStripeCheckoutSession } from '@/lib/payments/stripe'
 import { createCoinbaseCheckout } from '@/lib/payments/coinbase-business'
 import { normalizePaymentMethod } from '@/lib/payments/orchestrator'
 import { getPayableOrder, paymentMetadata, railDetails } from '@/lib/payments/rail-service'
+import { isSameOrigin } from '@/lib/security/csrf'
+import { distributedRateLimit } from '@/lib/security/rate-limit'
+import { getRequestIp } from '@/lib/security/auth'
+import { requireApiAccountAccess } from '@/lib/auth/api-account-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -14,18 +18,37 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return json({ error: 'UNAUTHORIZED' }, 401)
+  if (!isSameOrigin(request)) return json({ error: 'CSRF_VALIDATION_FAILED' }, 403)
+  const access = await requireApiAccountAccess(supabase, user.id)
+  if (!access.ok) return json({ error: access.code }, access.status)
+  const limit = await distributedRateLimit(supabase, `payment-rails:${user.id}:${getRequestIp(request)}`, { limit: 10, windowMs: 60_000 })
+  if (!limit.success) return json({ error: 'RATE_LIMITED' }, 429)
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) return json({ error: 'UNSUPPORTED_MEDIA_TYPE' }, 415)
   let body: Record<string, unknown>
   try { body = await request.json() as Record<string, unknown> } catch { return json({ error: 'INVALID_JSON' }, 400) }
   const method = normalizePaymentMethod(body.method_type)
+  if (!method) return json({ error: 'INVALID_PAYMENT_METHOD' }, 400)
   const orderId = typeof body.order_id === 'string' ? body.order_id.trim() : ''
   if (!orderId) return json({ error: 'ORDER_ID_REQUIRED' }, 400)
 
   try {
     const order = await getPayableOrder(supabase, orderId, user.id)
-    const key = typeof body.idempotency_key === 'string' && body.idempotency_key.trim() ? body.idempotency_key.trim().slice(0, 200) : `${method}_order_${order.id}_${user.id}`
-    if (key.length < 16) return json({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400)
-    const { data: existing } = await supabase.from('payment_orchestrations').select('id,order_id,amount,currency,method_type,provider,status,provider_reference,client_reference,metadata,expires_at,created_at').eq('idempotency_key', key).maybeSingle()
-    if (existing) return json({ ok: true, idempotent: true, payment: existing })
+    const suppliedKey = typeof body.idempotency_key === 'string' ? body.idempotency_key.trim() : ''
+    if (suppliedKey.length > 200) return json({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400)
+    const key = suppliedKey || `${method}_order_${order.id}_${user.id}`
+    if (key.length < 16 || key.length > 200) return json({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400)
+    const { data: existing } = await supabase.from('payment_orchestrations').select('id,user_id,order_id,amount,currency,method_type,provider,status,provider_reference,client_reference,metadata,expires_at,created_at').eq('idempotency_key', key).maybeSingle()
+    if (existing) {
+      const expectedCurrency = method === 'crypto' ? 'USDC' : order.currency
+      const sameRequest =
+        existing.user_id === user.id &&
+        existing.order_id === order.id &&
+        existing.method_type === method &&
+        Math.round(Number(existing.amount) * 100) === Math.round(order.amount * 100) &&
+        String(existing.currency).toUpperCase() === String(expectedCurrency).toUpperCase()
+      if (!sameRequest) return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409)
+      return json({ ok: true, idempotent: true, payment: existing })
+    }
 
     if (method === 'stripe') {
       const { data: items, error } = await supabase.from('order_items').select('product_title,quantity,unit_price,subtotal').eq('order_id', order.id).order('created_at', { ascending: true })

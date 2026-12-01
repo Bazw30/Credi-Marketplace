@@ -1,0 +1,45 @@
+name: Credi Production Health Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credi-production-health-monitor
+  cancel-in-progress: true
+
+jobs:
+  production-health:
+    name: Production API readiness probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          package-manager-cache: false
+
+      - name: Probe production health endpoint
+        env:
+          CREDI_HEALTH_URL: https://credi-marketplace-afiliados.vercel.app/api/health/ready
+        run: node scripts/credi-production-health-monitor.mjs
+
+      - name: Preserve sanitized health evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: credi-production-health-${{ github.run_id }}
+          path: monitoring-reports/production-health.json
+          if-no-files-found: warn
+          retention-days: 14

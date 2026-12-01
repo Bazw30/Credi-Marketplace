@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BarChart3, Bot, Code2, Coins, Handshake, LayoutGrid, RefreshCw, ShieldCheck, WalletCards } from 'lucide-react'
 
@@ -26,10 +26,12 @@ export default function AdvancedCommercePage(){
  const [analytics,setAnalytics]=useState<Analytics|null>(null)
  const [apps,setApps]=useState<App[]>([])
  const [status,setStatus]=useState('Listo para operar')
- const [paymentAmount,setPaymentAmount]=useState('')
+ const [paymentOrderId,setPaymentOrderId]=useState('')
  const [paymentMethod,setPaymentMethod]=useState('stripe')
+ const paymentIntentRef=useRef<{fingerprint:string;key:string}|null>(null)
  const [recipient,setRecipient]=useState('')
  const [transferAmount,setTransferAmount]=useState('')
+ const transferIntentRef=useRef<{fingerprint:string;key:string}|null>(null)
  const [appName,setAppName]=useState('')
  const [appSlug,setAppSlug]=useState('')
 
@@ -50,24 +52,36 @@ export default function AdvancedCommercePage(){
  useEffect(()=>{void refresh()},[])
 
  async function createPayment(){
-  const amount=Number(paymentAmount)
-  if(!Number.isFinite(amount)||amount<=0)return setStatus('Indica un importe válido.')
+  const orderId=paymentOrderId.trim()
+  if(!orderId)return setStatus('Introduce el UUID de una orden pendiente.')
+  const fingerprint=`${orderId}:${paymentMethod}`
+  if(!paymentIntentRef.current||paymentIntentRef.current.fingerprint!==fingerprint){
+   paymentIntentRef.current={fingerprint,key:crypto.randomUUID()}
+  }
+  const idempotencyKey=paymentIntentRef.current.key
   try{
-   const result=await fetch('/api/payments/orchestrator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount,currency:'USD',method_type:paymentMethod,client_reference:'Credi Advanced Commerce'})})
-   const data=await result.json() as {error?:unknown;payment?:{id:string}}
-   if(!result.ok)throw new Error(typeof data.error==='string'?data.error:'No fue posible crear el pago')
-   setPaymentAmount('');setStatus('Intento creado: '+(data.payment?.id??'—'));await refresh()
+   const result=await fetch('/api/payments/rails',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({order_id:orderId,method_type:paymentMethod,idempotency_key:idempotencyKey})})
+   const data=await result.json() as {ok?:boolean;error?:unknown;payment?:{id:string};checkout?:{url?:string};next_action?:string}
+   if(!result.ok||!data.ok)throw new Error(typeof data.error==='string'?data.error:'No fue posible iniciar el pago')
+   setStatus('Operación de pago: '+(data.payment?.id??'—')+' · '+(data.next_action??'registrada'))
+   await refresh()
+   if(data.checkout?.url)window.location.assign(data.checkout.url)
   }catch(error){setStatus(error instanceof Error?error.message:'Error de pago')}
  }
 
  async function transfer(){
   const amount=Number(transferAmount)
   if(!recipient||!Number.isFinite(amount)||amount<=0)return setStatus('Completa destinatario e importe para la transferencia.')
+  const fingerprint=JSON.stringify({to_user_id:recipient.trim(),amount,currency:'USD'})
+  if(!transferIntentRef.current||transferIntentRef.current.fingerprint!==fingerprint){
+   transferIntentRef.current={fingerprint,key:crypto.randomUUID()}
+  }
+  const idempotencyKey=transferIntentRef.current.key
   try{
-   const response=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to_user_id:recipient,amount,currency:'USD'})})
+   const response=await fetch('/api/wallet',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({to_user_id:recipient.trim(),amount,currency:'USD',idempotency_key:idempotencyKey})})
    const data=await response.json() as {error?:unknown}
    if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Transferencia fallida')
-   setTransferAmount('');setRecipient('');setStatus('Transferencia interna registrada.');await refresh()
+   transferIntentRef.current=null;setTransferAmount('');setRecipient('');setStatus('Transferencia interna registrada.');await refresh()
   }catch(error){setStatus(error instanceof Error?error.message:'Error de wallet')}
  }
 
@@ -119,8 +133,9 @@ export default function AdvancedCommercePage(){
 
      <div className="rounded-3xl border border-border bg-card p-6">
       <div className="flex items-center gap-3"><Coins className="size-5 text-primary"/><div><p className="text-[10px] font-black uppercase tracking-[.18em] text-primary">Orchestrator</p><h2 className="text-xl font-black">Crear intención de pago</h2></div></div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2"><input value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)} placeholder="Importe USD" type="number" min="0" className="rounded-xl border border-border bg-background px-3 py-3 text-sm"/><select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="rounded-xl border border-border bg-background px-3 py-3 text-sm"><option value="stripe">Stripe</option><option value="crypto">Crypto</option><option value="bank_transfer">Transferencia bancaria</option><option value="wallet">Credi Wallet</option><option value="manual">Manual</option></select></div>
-      <button onClick={()=>void createPayment()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-black text-primary-foreground">Crear intención</button>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2"><input value={paymentOrderId} onChange={e=>setPaymentOrderId(e.target.value)} placeholder="UUID de la orden pendiente" className="rounded-xl border border-border bg-background px-3 py-3 text-sm"/><select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="rounded-xl border border-border bg-background px-3 py-3 text-sm"><option value="stripe">Stripe</option><option value="crypto">Crypto</option><option value="bank_transfer">Transferencia bancaria</option><option value="wallet">Credi Wallet</option><option value="manual">Manual</option></select></div>
+      <p className="mt-2 text-xs text-muted-foreground">El importe y la moneda se obtienen de la orden en el servidor; no se aceptan importes enviados por el navegador.</p>
+      <button onClick={()=>void createPayment()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-black text-primary-foreground">Iniciar pago seguro</button>
       <div className="mt-5 space-y-2">{payments.slice(0,4).map(p=><div key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-muted/20 px-4 py-3 text-xs"><span className="font-bold">{p.method_type}</span><span>{Number(p.amount).toLocaleString('es-ES')} {p.currency}</span><span className="font-black uppercase">{p.status}</span></div>)}</div>
      </div>
     </section>

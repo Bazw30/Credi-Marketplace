@@ -1,0 +1,92 @@
+name: Credi Marketplace Self-Healing Preflight
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
+  push:
+    branches: [main, develop]
+    paths:
+      - "scripts/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credi-self-healing-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  read-only-preflight:
+    name: Poka-Yoke & Self-Healing Read-Only Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          package-manager-cache: false
+
+      - name: Validate Node and npm contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -p "process.versions.node.split('.')[0]")" = "24"
+          npm install --global npm@11.19.1
+          test "$(npm --version)" = "11.19.1"
+
+      - name: Validate dependency lockfile without installing packages
+        run: npm ci --dry-run --ignore-scripts --no-audit --no-fund
+
+      - name: Test backup manifest verifier with isolated fixtures
+        run: node scripts/verify-supabase-backup-manifests.mjs --self-test
+
+      - name: Test Storage backup verifier with isolated fixtures
+        run: node scripts/verify-supabase-storage-backup.mjs --self-test
+
+      - name: Parse PowerShell backup scripts
+        shell: pwsh
+        run: |
+          $files = @('scripts/backup-supabase-projects.ps1', 'scripts/backup-supabase-storage.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+          }
+
+      - name: Audit wallet and KYC runtime contracts
+        run: node scripts/audit-runtime-contracts.mjs
+
+      - name: Run Credi self-healing preflight
+        run: node scripts/credi-self-healing-audit.mjs
+
+      - name: Upload audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: credi-self-healing-preflight-${{ github.run_id }}
+          path: |
+            scripts/credi-self-healing-audit.mjs
+            docs/SELF_HEALING_OPERATIONS.md
+          if-no-files-found: warn
+          retention-days: 30
