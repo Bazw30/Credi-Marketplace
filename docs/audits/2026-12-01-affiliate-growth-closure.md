@@ -18,7 +18,7 @@ Never report a capability as complete merely because its route, table, UI, or dr
 3. Reworks `POST /api/affiliate` to use the server-only admin client for public referral resolution and the service-role-only RPC, apply a distributed rate limit, validate identifiers, avoid trusting caller-supplied affiliate status, and return a truthful deduplication result.
 4. Corrects the existing integration fixture to use `affiliates.code` rather than the non-existent `affiliates.referral_code`.
 5. Adds a schema/ACL integration check for the new event ledger.
-6. Adds a private, authenticated affiliate analytics endpoint that reads recorded `affiliate_attributions` and groups totals by the order currency; it no longer estimates commissions by multiplying gross sales by the current base rate.
+6. Adds a private, authenticated affiliate analytics endpoint that reads `affiliate_commission_ledger` and groups pending, approved, paid and reversed amounts by currency; it no longer estimates commissions by multiplying gross sales by the current base rate.
 7. Makes product-level commission rates read-only in the affiliate workspace and adds a database trigger that blocks affiliate self-modification of `commission_rate_override`; administrator and service-role changes remain possible.
 
 The route accepts `idempotency_key` in JSON or the `Idempotency-Key` header. Clients must reuse the same key when retrying the same logical event. The generated request-id fallback only protects execution within that request; it cannot deduplicate a separately retried request unless the client reuses a key.
@@ -136,7 +136,15 @@ Required dashboard metrics:
 - clear distinction between estimated, pending, approved and paid values;
 - data freshness and missing-source warnings.
 
-**Improved, not yet READY:** the dashboard now reads recorded `affiliate_attributions` amounts through a private server endpoint and groups values by the original order currency. It no longer estimates commission from gross sales × the current base rate. This source is an attribution snapshot, not proof of available wallet funds: reconciliation with `wallet_ledger`, `settlement_allocations`, Stripe balance transactions and payout records remains mandatory. The UI explicitly warns that these amounts are not withdrawable balances. The endpoint caps history at 10,000 rows and reports truncation.
+**Improved, not yet READY:** the dashboard now reads `affiliate_commission_ledger` through a private server endpoint and groups pending, approved, paid and reversed amounts by currency. It no longer estimates commission from gross sales × the current base rate. This is the commission ledger, but it is not proof of available wallet funds: reconciliation with `wallet_ledger`, `settlement_allocations`, Stripe balance transactions and payout records remains mandatory. The UI explicitly warns that these amounts are not withdrawable balances. The endpoint caps history at 10,000 rows and reports truncation.
+
+## Supabase preflight — 2026-12-01
+
+- Both configured Supabase projects currently report `ACTIVE_HEALTHY`: Production `fusnmvmveqdzmzohhlzm` and Preview `yjxybhpubxhblfyfzlmk`.
+- The live migration catalogs contain 231 Production versions and 250 Preview versions. Set comparison found 12 Production-only versions and 31 Preview-only versions (43 divergent version identifiers); do not infer that all Preview-only migrations should be promoted. Reconcile exact SQL content, dependencies and schema before any merge.
+- The affiliate commission ledger and related tables exist in both projects with RLS enabled and matching inspected columns.
+- Supabase security checks reported zero critical findings. Production has two warning categories (Leaked Password Protection disabled and six authenticated-callable SECURITY DEFINER functions); Preview has one warning category with 19 authenticated-callable SECURITY DEFINER functions. Review each function body, ACL and authorization contract; do not blanket-revoke or rewrite them.
+- No `roles.sql`, `schema.sql` or `data.sql` dump has been generated in this work session. The connected database tools provide read-only metadata/SQL access but no complete `pg_dump` export or database credential for a reproducible full backup. This is a hard stop for applying either new migration until a verified backup is created outside this connection.
 
 ## Remaining ecosystem closure — do not omit
 
