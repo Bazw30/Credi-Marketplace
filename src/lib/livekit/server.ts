@@ -7,6 +7,7 @@ type LiveKitVideoGrant = {
   roomJoin?: boolean
   roomCreate?: boolean
   roomAdmin?: boolean
+  roomRecord?: boolean
   canPublish?: boolean
   canSubscribe?: boolean
   canPublishData?: boolean
