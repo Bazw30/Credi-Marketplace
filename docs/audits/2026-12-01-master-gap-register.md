@@ -26,16 +26,16 @@ Del SQL extrae sentencias CREATE/ALTER TABLE, CREATE FUNCTION, CREATE POLICY y G
 
 | Elemento | `main` antes de esta rama | Rama de auditoría |
 |---|---:|---:|
-| Archivos del árbol | 861 | 870 |
-| Páginas App Router detectadas | 104 | 104 |
+| Archivos del árbol | 861 | 878 |
+| Páginas App Router detectadas (incluye la página raíz) | 104 | 105 |
 | API Route Handlers | 88 | 89 |
 | Migraciones SQL locales | 248 | 250 |
-| Archivos de pruebas detectados | 42 | 47 |
+| Archivos de pruebas detectados | 42 | 46 |
 | Componentes UI | 75 | 76 |
 | Workflows GitHub Actions | 9 | 10 |
 | Funciones/archivos TypeScript bajo `supabase/functions` | 4 | 4 |
 
-La cifra de **104 páginas** sigue el patrón de páginas de App Router detectadas por el inventario; debe confirmarse contra el CSV generado si se modifica la convención del repositorio. La rama agrega la página de Credi Credit, un API handler, dos migraciones y artefactos de prueba; el total reportado por el workflow es la fuente de recuento final.
+La rama contiene **105 archivos page.tsx**: 104 rutas anidadas más la página raíz `src/app/page.tsx`. Contiene también 89 API handlers, 92 route handlers totales dentro de App Router, 250 migraciones SQL, 46 archivos de pruebas, 76 componentes y 10 workflows. El árbol de GitHub se consultó sin truncamiento. El generador produce la relación a nivel de método, tablas, RPC y migraciones candidatas; el workflow la vuelve a generar desde el código fuente.
 
 ## 3. Estados normalizados
 
