@@ -41,8 +41,8 @@ const gates: Gate[] = [
     title: "Paridad de migraciones Supabase",
     area: "Producción · Preview · repositorio",
     state: "blocked",
-    evidence: "Producción 231; Preview 250; 219 compartidas; 12 exclusivas de Producción y 31 exclusivas de Preview.",
-    acceptance: "Clasificar las 43 divergencias, recuperar archivos ausentes, comparar SQL y aprobar plan de reconciliación y rollback.",
+    evidence: "Producción 231; Preview 250; 219 compartidas; 12 exclusivas de Producción y 31 exclusivas de Preview. Los 14 archivos históricos que faltaban se recuperaron; 264/264 prefijos locales ahora cubren las 262 versiones remotas.",
+    acceptance: "Replay limpio de 264 migraciones en base desechable; comparar schema/RLS/RPC/ACL/Storage de ambos entornos; resolver versiones divergentes y aprobar rollback."
   },
   {
     id: "ci",
