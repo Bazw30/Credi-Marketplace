@@ -53,6 +53,14 @@ const gates: Gate[] = [
     acceptance: "Todos los checks requeridos pasan en el HEAD actual del PR; ningún viaje crítico se omite sin registrarlo como brecha.",
   },
   {
+    id: "preview",
+    title: "Despliegue de Preview en Vercel",
+    area: "Build desplegado y URL de Preview asociada al commit",
+    state: "blocked",
+    evidence: "Vercel devolvió 'Deployment rate limited — retry in 24 hours'. No hay Preview desplegado del HEAD actual.",
+    acceptance: "Vercel debe aceptar el despliegue del commit validado, emitir URL de Preview y pasar smoke tests de rutas, auth y APIs.",
+  },
+  {
     id: "finance",
     title: "Recorrido financiero de extremo a extremo",
     area: "Checkout · webhook · órdenes · ledger · settlement · payout",
