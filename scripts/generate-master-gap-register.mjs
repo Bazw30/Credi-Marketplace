@@ -290,6 +290,27 @@ for (const file of workflowFiles) {
   });
 }
 
+// Explicitly inventory every remaining file so binary/assets/types/configs are not hidden.
+const representedPaths = new Set(rows.map((row) => row.path));
+for (const file of allFiles) {
+  if (representedPaths.has(file)) continue;
+  const mod = moduleFor(file);
+  rows.push({
+    module: mod,
+    type: "OTHER_REPOSITORY_FILE",
+    method: "FILE",
+    path: file,
+    status: "INVENTORIED_FILE_CONTENT_OR_RUNTIME_PURPOSE_NOT_REVIEWED",
+    tables: "",
+    rpcs: "",
+    migrations: "",
+    security: "Classify as asset, type, config, generated file, or runtime dependency during manual review",
+    tests: "",
+    integrations: "",
+    owner: OWNER[mod],
+    acceptance: "Confirm the file is referenced, current, safe, and has an owner; remove or document orphaned/dead assets",
+  });
+}
 rows.sort((a, b) => a.module.localeCompare(b.module) || a.type.localeCompare(b.type) || a.path.localeCompare(b.path));
 const columns = ["module","type","method","path","status","tables","rpcs","migrations","security","tests","integrations","owner","acceptance"];
 fs.mkdirSync(OUT_DIR, { recursive: true });
