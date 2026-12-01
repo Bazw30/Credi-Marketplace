@@ -128,7 +128,10 @@ async function refreshTask(
   userId: string, productId: string, asset: SpatialAsset
 ) {
   if (!asset.provider_task_id || !asset.provider_endpoint) return asset;
-  const task = await meshy('/openapi/v1/' + asset.provider_endpoint + '/' + encodeURIComponent(asset.provider_task_id));
+  const taskPath = asset.provider_endpoint.startsWith('openapi/')
+    ? '/' + asset.provider_endpoint
+    : '/openapi/v1/' + asset.provider_endpoint;
+  const task = await meshy(taskPath + '/' + encodeURIComponent(asset.provider_task_id));
   const status = String(task.status ?? '').toUpperCase();
   const progress = Math.max(0, Math.min(100, Number(task.progress ?? asset.progress ?? 0)));
 
@@ -221,12 +224,15 @@ export async function GET(_request: NextRequest, context: Context) {
   const assets = data as SpatialAsset[];
   const output: SpatialAsset[] = [];
   for (const asset of assets) {
-    if (userId === asset.owner_id && asset.asset_type === 'model' && ['pending', 'in_progress'].includes(asset.status)) {
+    if (userId === asset.owner_id && asset.asset_type === 'model'
+      && asset.source_type !== 'text-refine-creating'
+      && ['pending', 'in_progress'].includes(asset.status)) {
       try { output.push(await refreshTask(supabase, userId, id, asset)); }
       catch { output.push(asset); }
     } else output.push(asset);
   }
-  return NextResponse.json({ assets: output }, { headers: { 'Cache-Control': 'no-store' } });
+  const canManageSpatial = Boolean(userId && await isProductOwner(supabase, id, userId));
+  return NextResponse.json({ assets: output, canManageSpatial }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: NextRequest, context: Context) {
@@ -241,6 +247,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
   const body = await request.json().catch(() => null) as {
     action?: string; sourceType?: SourceType; images?: unknown; imageUrl?: unknown; storagePath?: unknown;
+    prompt?: unknown; assetId?: unknown;
   } | null;
   if (!body) return fail('La solicitud no tiene JSON válido.', 400, 'INVALID_JSON');
 
@@ -266,6 +273,145 @@ export async function POST(request: NextRequest, context: Context) {
     }).select('id,asset_type,status,progress,asset_url').single();
     if (insertError || !asset) return fail('No fue posible registrar el modelo GLB.', 500, 'SPATIAL_ASSET_PERSIST_FAILED');
     return NextResponse.json({ asset });
+  }
+
+  if (body.action === 'text-model') {
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (prompt.length < 3 || prompt.length > 800) {
+      return fail('Describe el modelo con entre 3 y 800 caracteres.', 400, 'INVALID_TEXT_PROMPT');
+    }
+
+    try {
+      const created = await meshy('/openapi/v2/text-to-3d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'preview',
+          prompt,
+          ai_model: 'latest',
+          should_remesh: false,
+          target_formats: ['glb'],
+        }),
+      });
+      const taskId = typeof created.result === 'string' ? created.result : null;
+      if (!taskId) throw new Error('MESHY_TASK_ID_MISSING');
+
+      const { data: asset, error } = await supabase.from('product_spatial_assets').insert({
+        product_id: id,
+        owner_id: auth.user.id,
+        asset_type: 'model',
+        source_type: 'text',
+        status: 'pending',
+        progress: 0,
+        provider: 'meshy',
+        provider_task_id: taskId,
+        provider_endpoint: 'openapi/v2/text-to-3d',
+        source_media: [{ kind: 'text-prompt', prompt }],
+      }).select('id,asset_type,status,progress,provider').single();
+
+      if (error || !asset) {
+        return fail('Meshy inició la tarea, pero Credi no pudo guardar su seguimiento. ID de tarea: ' + taskId, 500, 'SPATIAL_TASK_PERSIST_FAILED');
+      }
+      return NextResponse.json({ asset, taskId, phase: 'preview' }, {
+        status: 202,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'TEXT_MODEL_GENERATION_FAILED';
+      const providerStatus = (error as Error & { status?: number }).status;
+      const message = code === 'MESHY_NOT_CONFIGURED'
+        ? 'La generación desde texto no está configurada: falta MESHY_API_KEY en este entorno.'
+        : providerStatus === 401
+          ? 'Meshy rechazó la credencial configurada. Revisa MESHY_API_KEY en el entorno de servidor.'
+          : providerStatus === 402
+            ? 'La cuenta de Meshy no tiene créditos o el plan no permite crear esta tarea.'
+            : providerStatus === 403
+              ? 'Meshy bloqueó el prompt por sus controles de contenido. Revisa la descripción e inténtalo de nuevo.'
+              : providerStatus === 429
+                ? 'Meshy alcanzó su límite temporal de solicitudes. Inténtalo más tarde.'
+                : 'No se pudo iniciar la generación 3D desde texto.';
+      await supabase.from('product_spatial_assets').insert({
+        product_id: id,
+        owner_id: auth.user.id,
+        asset_type: 'model',
+        source_type: 'text',
+        status: 'failed',
+        progress: 0,
+        provider: 'meshy',
+        source_media: [{ kind: 'text-prompt', prompt }],
+        error_message: message,
+      });
+      return fail(message, code === 'MESHY_NOT_CONFIGURED' || [401, 402, 429].includes(providerStatus ?? 0) ? 503 : providerStatus === 403 ? 422 : 502, code);
+    }
+  }
+
+  if (body.action === 'refine-text') {
+    const assetId = typeof body.assetId === 'string' ? body.assetId : '';
+    if (!assetId) return fail('Falta el identificador de la vista preliminar.', 400, 'INVALID_ASSET_ID');
+
+    const { data: preview, error: previewError } = await supabase.from('product_spatial_assets')
+      .select('id,product_id,owner_id,asset_type,source_type,status,provider,provider_task_id,provider_endpoint')
+      .eq('id', assetId).eq('product_id', id).eq('owner_id', auth.user.id).maybeSingle();
+    if (previewError || !preview || preview.asset_type !== 'model' || preview.provider !== 'meshy'
+      || preview.source_type !== 'text' || preview.status !== 'succeeded'
+      || !preview.provider_task_id || preview.provider_endpoint !== 'openapi/v2/text-to-3d') {
+      return fail('Solo puedes refinar una vista preliminar de texto que haya terminado correctamente y te pertenezca.', 409, 'TEXT_PREVIEW_NOT_READY');
+    }
+
+    // Claim this preview atomically so concurrent clicks cannot create multiple paid refine tasks.
+    const { data: claim, error: claimError } = await supabase.from('product_spatial_assets')
+      .update({ source_type: 'text-refine-creating', status: 'in_progress', updated_at: new Date().toISOString() })
+      .eq('id', assetId).eq('owner_id', auth.user.id).eq('source_type', 'text').eq('status', 'succeeded')
+      .select('id').maybeSingle();
+    if (claimError) return fail('No se pudo reservar la vista preliminar para el refinamiento.', 503, 'TEXT_REFINE_CLAIM_FAILED');
+    if (!claim) return fail('El refinamiento ya fue solicitado o la vista preliminar cambió de estado.', 409, 'TEXT_REFINE_ALREADY_REQUESTED');
+
+    try {
+      const created = await meshy('/openapi/v2/text-to-3d', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'refine',
+          preview_task_id: preview.provider_task_id,
+          enable_pbr: true,
+          target_formats: ['glb'],
+        }),
+      });
+      const taskId = typeof created.result === 'string' ? created.result : null;
+      if (!taskId) throw new Error('MESHY_TASK_ID_MISSING');
+
+      const { error: updateError } = await supabase.from('product_spatial_assets').update({
+        source_type: 'text-refine',
+        status: 'pending',
+        progress: 0,
+        provider_task_id: taskId,
+        provider_endpoint: 'openapi/v2/text-to-3d',
+        updated_at: new Date().toISOString(),
+      }).eq('id', assetId).eq('source_type', 'text-refine-creating');
+      if (updateError) throw new Error('TEXT_REFINE_TRACKING_FAILED');
+
+      return NextResponse.json({ assetId, taskId, phase: 'refine' }, {
+        status: 202,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    } catch (error) {
+      await supabase.from('product_spatial_assets').update({
+        source_type: 'text',
+        status: 'succeeded',
+        updated_at: new Date().toISOString(),
+      }).eq('id', assetId).eq('source_type', 'text-refine-creating');
+
+      const code = error instanceof Error ? error.message : 'TEXT_REFINE_FAILED';
+      const providerStatus = (error as Error & { status?: number }).status;
+      const message = code === 'MESHY_NOT_CONFIGURED'
+        ? 'La generación desde texto no está configurada: falta MESHY_API_KEY en este entorno.'
+        : providerStatus === 402
+          ? 'La cuenta de Meshy no tiene créditos disponibles para aplicar las texturas.'
+          : providerStatus === 429
+            ? 'Meshy alcanzó su límite temporal. El modelo preliminar se conserva y puedes reintentar más tarde.'
+            : 'No se pudo iniciar el refinamiento PBR. El modelo preliminar se conserva.';
+      return fail(message, code === 'MESHY_NOT_CONFIGURED' || [401, 402, 429].includes(providerStatus ?? 0) ? 503 : 502, code);
+    }
   }
 
   if (body.action === 'depth') {
