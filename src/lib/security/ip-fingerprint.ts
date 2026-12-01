@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac } from "node:crypto";
+import { createIpRateLimitFingerprint } from "@/lib/security/ip-hmac";
 
 /**
  * Produces a stable, keyed fingerprint for rate limiting.
@@ -24,6 +24,5 @@ export function getRequestIpFingerprint(request: Request): string {
     throw new Error("CREDI_RATE_LIMIT_HMAC_SECRET or a Supabase server secret is required for IP-based rate limiting");
   }
 
-  const digest = createHmac("sha256", secret).update(rawAddress, "utf8").digest("hex");
-  return `ip:hmac-sha256:v1:${digest}`;
+  return createIpRateLimitFingerprint(rawAddress, secret);
 }
