@@ -26,16 +26,16 @@ Del SQL extrae sentencias CREATE/ALTER TABLE, CREATE FUNCTION, CREATE POLICY y G
 
 | Elemento | `main` antes de esta rama | Rama de auditoría |
 |---|---:|---:|
-| Archivos del árbol | 861 | 909 |
+| Archivos del árbol | 861 | 914 |
 | Páginas App Router detectadas (incluye la página raíz) | 104 | 107 |
 | API Route Handlers | 88 | 89 |
-| Migraciones SQL locales | 248 | 265 |
-| Archivos de pruebas detectados | 42 | 48 |
+| Migraciones SQL locales | 248 | 267 |
+| Archivos de pruebas detectados | 42 | 50 |
 | Componentes UI | 75 | 76 |
-| Workflows GitHub Actions | 9 | 12 |
+| Workflows GitHub Actions | 9 | 11 |
 | Funciones/archivos TypeScript bajo `supabase/functions` | 4 | 4 |
 
-La rama contiene **107 archivos page.tsx**, 89 API handlers, 265 migraciones SQL, 48 archivos de pruebas, 76 componentes y 12 workflows. El árbol de GitHub se consultó sin truncamiento. El generador produce la relación a nivel de método, tablas, RPC y migraciones candidatas; el workflow la vuelve a generar desde el código fuente. Se recuperaron los 14 archivos de migración que faltaban en los catálogos remotos.
+La rama contiene **107 archivos page.tsx**, 89 API handlers, 267 migraciones SQL con 267 prefijos únicos, 50 artefactos de prueba detectados, 76 componentes y 11 workflows. El árbol de GitHub se consultó sin truncamiento. El generador produce la relación a nivel de método, tablas, RPC y migraciones candidatas; el workflow la vuelve a generar desde el código fuente. Se recuperaron los 14 archivos de migración que faltaban en los catálogos remotos; cinco migraciones nuevas de esta rama todavía no están registradas en ninguno de los entornos.
 
 ## 3. Estados normalizados
 
@@ -201,3 +201,12 @@ El script `scripts/audit-api-security.mjs` utiliza señales regex (auth, role, z
 **No demostrado todavía:** que cada migración esté aplicada igual en Producción/Preview; que todos los permisos RLS sean correctos; que cada ruta pase; que los proveedores estén conectados; que existan productos y órdenes reales; que pagos, LIVE, KYC, escrow, logística o crédito funcionen end-to-end; que una compilación y suite completa hayan pasado en esta rama.
 
 **Regla de cierre:** ningún módulo cambia a CERTIFICADO solo porque tiene página, endpoint, tabla, migración o test. Requiere evidencias enlazadas al commit, entorno, ejecución, resultados positivos y negativos, y responsable que acepta el módulo.
+
+
+## Documentación adicional de reconciliación y seguridad
+
+- Matriz de divergencia: `docs/audits/SUPABASE_MIGRATION_DRIFT_2026-12-01.csv` (267 versiones locales, 262 remotas, 5 solo en esta rama).
+- Reconciliación de historial, esquema público y Storage: `docs/operations/SUPABASE_MIGRATION_RECONCILIATION.md`.
+- Matriz de funciones SECURITY DEFINER y permisos efectivos: `docs/audits/SUPABASE_SECURITY_DEFINER_RPC_2026-12-01.csv`.
+- Revisión manual de funciones privilegiadas: `docs/operations/SUPABASE_SECURITY_DEFINER_REVIEW.md`.
+- Procedimiento de backup y restore: `docs/operations/SUPABASE_BACKUP_AND_DRIFT_RUNBOOK.md`.
