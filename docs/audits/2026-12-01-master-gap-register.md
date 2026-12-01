@@ -113,6 +113,17 @@ Correcciones propuestas en esta rama:
 
 **Límite de estado:** la migración está solo en esta rama y no se ha aplicado. Su aplicación elimina los valores históricos de `audit_logs.ip_address` y reinicia los contadores de rate limit; requiere los respaldos verificables exigidos para cualquier migración. No se debe afirmar que Producción ya está libre de esos valores hasta comprobar la migración y el catálogo remoto. Los registros de infraestructura del proveedor de hosting/CDN tienen políticas separadas y deben revisarse por separado.
 
+## 6.1 Vulnerabilidad crítica en dependencia — corrección en la rama
+
+El CI de esta rama detectó `cross-spawn@7.0.6`, afectado por GHSA-ghv9-86vm-4v8m (CVE-2026-137199), una vulnerabilidad de inyección de comandos en Windows bajo condiciones de ejecución de archivos batch. La versión corregida indicada por el aviso oficial es `7.1.0`.
+
+Corrección propuesta:
+- Se añadió `overrides.cross-spawn = 7.1.0` a `package.json`.
+- Se cambió el nodo correspondiente de `package-lock.json` a 7.1.0, con URL y SHA-512 de integridad del paquete.
+- La corrección solo se considerará verificada cuando CI confirme `npm ci`, el árbol resuelto y el escaneo de seguridad en el commit actualizado. No se debe declarar resuelto por el cambio del manifiesto únicamente.
+
+Referencia primaria: [GitHub Advisory GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+
 ## 7. CREDI-CREDIT AI: alcance de la primera implementación
 
 La tabla `credi_intelligence_modules` registraba `CREDI-CREDIT-AI` como módulo, pero esa fila no era un motor crediticio. La ruta `/api/risk/signal` tampoco era un motor de crédito; su semántica es reputación y operación.
