@@ -25,6 +25,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: credi-audit-branch-automation
+  cancel-in-progress: false
+
 jobs:
   inventory:
     name: Generate route-to-schema gap register
@@ -45,7 +49,7 @@ jobs:
         run: npm run audit:master-register
 
       - name: Commit refreshed register to the audit branch
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'push'
         env:
           TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
@@ -56,6 +60,8 @@ jobs:
             echo "Master gap register already up to date."
           else
             git commit -m "docs(audit): refresh generated master gap register"
+            git fetch origin "${TARGET_BRANCH}"
+            git rebase "origin/${TARGET_BRANCH}"
             git push origin "HEAD:${TARGET_BRANCH}"
           fi
 
