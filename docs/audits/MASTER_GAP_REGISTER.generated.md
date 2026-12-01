@@ -6,12 +6,12 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 |---|---:|
 | API Route Handlers | 89 |
 | Páginas App Router | 107 |
-| Migraciones SQL locales | 250 |
+| Migraciones SQL locales | 253 |
 | Archivos de prueba detectados | 48 |
 | Componentes UI | 76 |
 | Servicios / librerías / configuración / Edge Functions | 164 |
 | Workflows CI/CD | 12 |
-| Filas del registro CSV | 893 |
+| Filas del registro CSV | 896 |
 
 ## Relación por dominio
 
@@ -20,11 +20,11 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Identity & Access | 2 | 10 | 3 | 11 | 27 | 4 | Security owner + Platform Engineering |
 | Marketplace & Catalog | 5 | 12 | 13 | 0 | 24 | 1 | Marketplace product owner + Engineering |
 | Orders & Inventory | 2 | 3 | 7 | 2 | 16 | 4 | Commerce domain owner |
-| Payments, Wallet & Settlement | 14 | 4 | 41 | 37 | 54 | 6 | Finance/Payments owner + Security |
+| Payments, Wallet & Settlement | 14 | 4 | 41 | 38 | 55 | 6 | Finance/Payments owner + Security |
 | Affiliate Growth | 1 | 4 | 36 | 17 | 21 | 2 | Growth product owner |
 | B2B & Negotiation | 11 | 7 | 19 | 12 | 23 | 0 | B2B product owner |
 | Credi LIVE & Chat | 7 | 2 | 34 | 30 | 43 | 2 | Realtime/Media owner |
-| Social & Marketing | 4 | 4 | 32 | 9 | 24 | 1 | Growth/Trust owner |
+| Social & Marketing | 4 | 4 | 32 | 9 | 25 | 1 | Growth/Trust owner |
 | CREDI INTELLIGENCE | 7 | 2 | 23 | 2 | 24 | 0 | AI governance owner + Platform Engineering |
 | CREDI-CREDIT AI | 1 | 1 | 3 | 1 | 4 | 2 | Credit product owner + Compliance/Legal + Human reviewer |
 | CREDI-SUPPLY AI | 0 | 3 | 4 | 0 | 2 | 0 | Supply product owner + Procurement/Compliance |
@@ -39,7 +39,7 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Jobs & Services | 0 | 3 | 3 | 2 | 2 | 0 | Services product owner |
 | Notifications & Support | 0 | 1 | 0 | 0 | 2 | 0 | Customer operations owner |
 | Observability & Security | 2 | 0 | 6 | 6 | 11 | 1 | Security/SRE owner |
-| Platform / Shared | 11 | 42 | 19 | 11 | 55 | 23 | Platform Engineering |
+| Platform / Shared | 11 | 42 | 19 | 11 | 56 | 23 | Platform Engineering |
 
 ## Límites del análisis
 
