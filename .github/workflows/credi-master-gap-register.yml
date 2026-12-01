@@ -1,0 +1,70 @@
+name: Credi Master Gap Register
+
+on:
+  push:
+    branches:
+      - audit/credi-master-gap-register-20261201
+    paths:
+      - "src/**"
+      - "supabase/**"
+      - "tests/**"
+      - "scripts/generate-master-gap-register.mjs"
+      - "docs/audits/MASTER_GAP_REGISTER.csv"
+      - ".github/workflows/credi-master-gap-register.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "supabase/**"
+      - "tests/**"
+      - "scripts/generate-master-gap-register.mjs"
+      - ".github/workflows/credi-master-gap-register.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inventory:
+    name: Generate route-to-schema gap register
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Generate repository-wide inventory and source relationships
+        run: npm run audit:master-register
+
+      - name: Commit refreshed register to the audit branch
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/audits/MASTER_GAP_REGISTER.csv docs/audits/MASTER_GAP_REGISTER.generated.md
+          if git diff --cached --quiet; then
+            echo "Master gap register already up to date."
+          else
+            git commit -m "docs(audit): refresh generated master gap register"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
+
+      - name: Upload generated register
+        uses: actions/upload-artifact@v4
+        with:
+          name: credi-master-gap-register
+          path: |
+            docs/audits/MASTER_GAP_REGISTER.csv
+            docs/audits/MASTER_GAP_REGISTER.generated.md
+          if-no-files-found: error
+          retention-days: 30
