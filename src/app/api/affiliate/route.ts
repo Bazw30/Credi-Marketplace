@@ -126,6 +126,17 @@ export async function POST(request: Request) {
       .maybeSingle()
     if (affiliateError || !affiliate) return json({ success: false, error: 'El afiliado no está activo.', code: 'AFFILIATE_NOT_ACTIVE' }, 404)
 
+    if (resolvedProductLinkId) {
+      const { data: product, error: productError } = await admin
+        .from('products')
+        .select('id,is_active')
+        .eq('id', productId || (await admin.from('affiliate_product_links').select('product_id').eq('id', resolvedProductLinkId).single()).data?.product_id)
+        .maybeSingle()
+      if (productError || !product?.is_active) {
+        return json({ success: false, error: 'El producto vinculado ya no está disponible.', code: 'AFFILIATE_PRODUCT_NOT_ACTIVE' }, 409)
+      }
+    }
+
     let userId: string | null = null
     const userClient = await createClient()
     const { data: { user }, error: authError } = await userClient.auth.getUser()
