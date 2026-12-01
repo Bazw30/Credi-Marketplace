@@ -1,29 +1,62 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-
-const BACKGROUNDS = [
-  '/visuals/marketplace-01.svg',
-  '/visuals/marketplace-02.svg',
-  '/visuals/marketplace-03.svg',
-]
+import { useEffect, useRef, useState } from 'react'
 
 export default function MarketplaceAtmosphere() {
-  const [index, setIndex] = useState(0)
+  const layerRef = useRef<HTMLDivElement>(null)
+  const lastScroll = useRef({ y: 0, at: 0 })
+  const scrollTimer = useRef<number | null>(null)
+  const frame = useRef<number | null>(null)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    const id = window.setInterval(() => setIndex((current) => (current + 1) % BACKGROUNDS.length), 24000)
-    return () => window.clearInterval(id)
+    const layer = layerRef.current
+    if (!layer) return
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+    if (reducedMotion || saveData) {
+      setPaused(true)
+      return
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current)
+      frame.current = requestAnimationFrame(() => {
+        const x = (event.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2
+        const y = (event.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2
+        layer.style.setProperty('--ambient-x', x.toFixed(3))
+        layer.style.setProperty('--ambient-y', y.toFixed(3))
+      })
+    }
+
+    const onScroll = () => {
+      const now = performance.now()
+      const y = window.scrollY
+      const elapsed = Math.max(now - lastScroll.current.at, 1)
+      const velocity = Math.abs(y - lastScroll.current.y) / elapsed
+      lastScroll.current = { y, at: now }
+      if (velocity > 1.1) setPaused(true)
+      if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current)
+      scrollTimer.current = window.setTimeout(() => setPaused(false), 220)
+    }
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('scroll', onScroll)
+      if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current)
+      if (frame.current !== null) cancelAnimationFrame(frame.current)
+    }
   }, [])
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none">
-      <div className="absolute inset-0 bg-[var(--background)]" />
-      <div
-        className="absolute inset-0 bg-cover bg-center opacity-[0.035] mix-blend-multiply transition-opacity duration-[2200ms] dark:opacity-[0.07] dark:mix-blend-screen"
-        style={{ backgroundImage: `url(${BACKGROUNDS[index]})` }}
-      />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_42%)]" />
-    </div>
+    <div
+      ref={layerRef}
+      aria-hidden="true"
+      data-paused={paused}
+      className="credi-ambient fixed inset-0 z-0 overflow-hidden pointer-events-none select-none"
+    />
   )
 }

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Credi Marketplace: un ecosistema conectado</title>
+  <desc id="desc">Ilustración dinámica de un globo conectado con comunidad, comercio B2C, negocios B2B, directorio y Credi LIVE.</desc>
+  <defs>
+    <linearGradient id="bg" x1="80" y1="40" x2="1110" y2="880" gradientUnits="userSpaceOnUse"><stop stop-color="#080D20"/><stop offset=".55" stop-color="#101A39"/><stop offset="1" stop-color="#21113D"/></linearGradient>
+    <linearGradient id="globe" x1="365" y1="190" x2="820" y2="700" gradientUnits="userSpaceOnUse"><stop stop-color="#1C4E83"/><stop offset=".5" stop-color="#163A72"/><stop offset="1" stop-color="#36246F"/></linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#67E8F9"/><stop offset="1" stop-color="#38BDF8"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="#22D3EE" stop-opacity=".34"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#020617" flood-opacity=".48"/></filter>
+    <clipPath id="globeClip"><circle cx="600" cy="440" r="245"/></clipPath>
+  </defs>
+  <rect width="1200" height="900" rx="42" fill="url(#bg)"/>
+  <circle cx="600" cy="440" r="390" fill="url(#aura)" filter="url(#glow)"/>
+  <g stroke="#7DD3FC" stroke-opacity=".1"><path d="M0 150H1200M0 300H1200M0 450H1200M0 600H1200M0 750H1200"/><path d="M150 0V900M300 0V900M450 0V900M600 0V900M750 0V900M900 0V900M1050 0V900"/></g>
+  <g class="orbit orbit-a"><ellipse cx="600" cy="440" rx="480" ry="190" transform="rotate(-20 600 440)" stroke="#67E8F9" stroke-opacity=".82" stroke-width="3"/><ellipse cx="600" cy="440" rx="480" ry="190" transform="rotate(-20 600 440)" stroke="#67E8F9" stroke-opacity=".2" stroke-width="18" filter="url(#glow)"/></g>
+  <g class="orbit orbit-b"><ellipse cx="600" cy="440" rx="405" ry="275" transform="rotate(36 600 440)" stroke="#A78BFA" stroke-opacity=".78" stroke-width="2.5"/></g>
+  <circle cx="600" cy="440" r="245" fill="url(#globe)" stroke="#A5F3FC" stroke-opacity=".65" stroke-width="3" filter="url(#shadow)"/>
+  <g clip-path="url(#globeClip)" stroke="#93C5FD" stroke-opacity=".35" stroke-width="2">
+    <ellipse cx="600" cy="440" rx="105" ry="245"/><ellipse cx="600" cy="440" rx="190" ry="245"/><ellipse cx="600" cy="440" rx="245" ry="92"/><ellipse cx="600" cy="440" rx="245" ry="170"/>
+    <path d="M355 440H845M380 335H820M380 545H820"/>
+    <path d="M470 300l40 55-20 70 48 46-10 62 58 72M670 205l-25 76 52 56-16 80 55 40-38 80 54 62"/>
+  </g>
+  <path d="M600 195c-112 0-203 91-203 203s91 203 203 203 203-91 203-203-91-203-203-203Z" stroke="#67E8F9" stroke-opacity=".55" stroke-width="2"/>
+  <circle cx="600" cy="440" r="92" fill="#071329" fill-opacity=".68" stroke="#BAE6FD" stroke-opacity=".42" stroke-width="2"/>
+  <path d="M550 450c0-29 22-52 50-52s50 23 50 52v29H550v-29Z" fill="url(#cyan)" fill-opacity=".9"/>
+  <circle cx="600" cy="376" r="27" fill="url(#violet)"/>
+  <path d="M568 486h64" stroke="#E0F2FE" stroke-width="5" stroke-linecap="round"/>
+  <text x="600" y="526" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="25" font-weight="800" text-anchor="middle">CREDI</text>
+  <g fill="#67E8F9"><circle cx="418" cy="303" r="7"/><circle cx="788" cy="367" r="7"/><circle cx="515" cy="652" r="7"/><circle cx="755" cy="590" r="7"/></g>
+  <g filter="url(#shadow)">
+    <g transform="translate(58 145)">
+      <rect width="290" height="126" rx="24" fill="#0C1830" stroke="#67E8F9" stroke-opacity=".6"/>
+      <circle cx="56" cy="60" r="28" fill="#0E7490" fill-opacity=".38"/><path d="M43 62c0-8 6-14 13-14s13 6 13 14M47 48a9 9 0 1 1 18 0" stroke="#A5F3FC" stroke-width="4" stroke-linecap="round"/>
+      <text x="100" y="54" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="24" font-weight="800">Comunidad</text><text x="100" y="82" fill="#BAE6FD" font-family="Arial,sans-serif" font-size="16">Personas y conversaciones</text>
+    </g>
+    <g transform="translate(850 115)">
+      <rect width="292" height="126" rx="24" fill="#17152F" stroke="#C4B5FD" stroke-opacity=".72"/>
+      <circle cx="56" cy="60" r="28" fill="#6D28D9" fill-opacity=".42"/><path d="M41 52h30l-3 25H44l-3-25Zm8 0v-6a7 7 0 0 1 14 0v6" stroke="#DDD6FE" stroke-width="3.5" stroke-linejoin="round"/>
+      <text x="100" y="54" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="24" font-weight="800">B2C</text><text x="100" y="82" fill="#DDD6FE" font-family="Arial,sans-serif" font-size="16">Compra y venta directa</text>
+    </g>
+    <g transform="translate(38 640)">
+      <rect width="312" height="126" rx="24" fill="#0C1830" stroke="#38BDF8" stroke-opacity=".62"/>
+      <circle cx="58" cy="60" r="28" fill="#1D4ED8" fill-opacity=".42"/><path d="M42 51h32v27H42zM38 51l20-13 20 13M51 78V62h14v16" stroke="#BFDBFE" stroke-width="3.5" stroke-linejoin="round"/>
+      <text x="105" y="54" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="24" font-weight="800">B2B</text><text x="105" y="82" fill="#BAE6FD" font-family="Arial,sans-serif" font-size="16">Negocio mayorista</text>
+    </g>
+    <g transform="translate(850 660)">
+      <rect width="292" height="126" rx="24" fill="#17152F" stroke="#A78BFA" stroke-opacity=".72"/>
+      <circle cx="56" cy="60" r="28" fill="#7C3AED" fill-opacity=".38"/><circle cx="56" cy="49" r="8" stroke="#DDD6FE" stroke-width="3.5"/><path d="M40 76c2-13 30-13 32 0M72 55l7 7-7 7" stroke="#DDD6FE" stroke-width="3.5" stroke-linecap="round"/>
+      <text x="100" y="54" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="24" font-weight="800">Directorio</text><text x="100" y="82" fill="#DDD6FE" font-family="Arial,sans-serif" font-size="16">Conecta por PIN Credi</text>
+    </g>
+    <g transform="translate(456 38)">
+      <rect width="288" height="92" rx="22" fill="#111A36" stroke="#67E8F9" stroke-opacity=".62"/>
+      <circle cx="48" cy="46" r="25" fill="#0E7490" fill-opacity=".45"/><path d="M42 31v30l25-15-25-15Z" fill="#A5F3FC"/>
+      <text x="88" y="42" fill="#F8FAFC" font-family="Arial,sans-serif" font-size="23" font-weight="800">Credi LIVE</text><text x="88" y="66" fill="#BAE6FD" font-family="Arial,sans-serif" font-size="15">Presentaciones en directo</text>
+    </g>
+  </g>
+  <g fill="#E0F2FE"><circle cx="368" cy="388" r="4"/><circle cx="830" cy="515" r="4"/><circle cx="744" cy="730" r="4"/><circle cx="300" cy="510" r="4"/></g>
+  <style>
+    .orbit-a{transform-origin:600px 440px;animation:orbit 24s linear infinite}
+    .orbit-b{transform-origin:600px 440px;animation:orbit-reverse 32s linear infinite}
+    @keyframes orbit{to{transform:rotate(360deg)}}
+    @keyframes orbit-reverse{to{transform:rotate(-360deg)}}
+    @media(prefers-reduced-motion:reduce){.orbit-a,.orbit-b{animation:none}}
+  </style>
+</svg>

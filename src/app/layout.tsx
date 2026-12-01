@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import CrediQuickAccess from "@/components/layout/CrediQuickAccess";
 import Footer from "@/components/layout/Footer";
 import MarketplaceAtmosphere from "@/components/layout/MarketplaceAtmosphere";
+import { ThemeProvider } from "@/context/ThemeContext";
 import CrediCallManager from "@/components/chat/CrediCallManager";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -37,14 +38,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0866ff",
+  themeColor: "#0D0F12",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)] antialiased" suppressHydrationWarning>
-        <MarketplaceAtmosphere />
+        <ThemeProvider>
+          <MarketplaceAtmosphere />
         <LanguageProvider>
           <RegionProvider>
             <AuthProvider>
@@ -63,6 +65,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </AuthProvider>
           </RegionProvider>
         </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
