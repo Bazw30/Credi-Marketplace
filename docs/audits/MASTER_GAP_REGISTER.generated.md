@@ -6,12 +6,12 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 |---|---:|
 | API Route Handlers | 89 |
 | Páginas App Router | 107 |
-| Migraciones SQL locales | 265 |
-| Archivos de prueba detectados | 49 |
+| Migraciones SQL locales | 266 |
+| Archivos de prueba detectados | 50 |
 | Componentes UI | 76 |
 | Servicios / librerías / configuración / Edge Functions | 164 |
 | Workflows CI/CD | 12 |
-| Filas del registro CSV | 910 |
+| Filas del registro CSV | 914 |
 
 ## Relación por dominio
 
@@ -32,8 +32,8 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | CREDI-FLEX AI | 1 | 1 | 6 | 0 | 10 | 0 | Logistics operations owner |
 | CREDI-LOCKER | 1 | 1 | 2 | 0 | 6 | 0 | Logistics operations owner |
 | CREDI-ESCROW | 1 | 1 | 5 | 0 | 12 | 0 | Finance/Legal owner |
-| Compliance & KYC/KYB | 6 | 2 | 9 | 3 | 15 | 1 | Compliance officer + Security |
-| Taxation | 0 | 0 | 16 | 10 | 21 | 1 | Tax/Finance owner + Local tax counsel |
+| Compliance & KYC/KYB | 6 | 2 | 9 | 3 | 15 | 2 | Compliance officer + Security |
+| Taxation | 0 | 0 | 16 | 10 | 22 | 1 | Tax/Finance owner + Local tax counsel |
 | Reputation & Trust | 1 | 1 | 1 | 4 | 7 | 0 | Trust & Safety owner |
 | Developer Platform | 7 | 1 | 5 | 1 | 6 | 0 | Developer platform owner + Security |
 | Jobs & Services | 0 | 3 | 3 | 2 | 2 | 0 | Services product owner |
