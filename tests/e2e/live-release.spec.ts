@@ -25,6 +25,14 @@ type LiveEvidence = {
     recordingMode: string
     playback: { hls: string | null; dash: string | null }
   }
+  transport: {
+    provider: string
+    livekitRoomName: string | null
+    egressId: string | null
+    egressState: string
+    egressStartedAt: string | null
+    egressStoppedAt: string | null
+  }
   events: LiveEvent[]
   replay: {
     state: string
@@ -167,6 +175,12 @@ test.describe('Credi LIVE release — real Preview transport and replay', () => 
 
     expect(evidence.input.inputId).toBeTruthy()
     expect(evidence.input.recordingMode).toBe('automatic')
+    expect(evidence.transport.provider).toBe('livekit-cloudflare-stream')
+    expect(evidence.transport.livekitRoomName).toBeTruthy()
+    expect(evidence.transport.egressId).toBeTruthy()
+    expect(['stopped', 'ending', 'EGRESS_COMPLETE', 'EGRESS_ENDING']).toContain(evidence.transport.egressState)
+    expect(evidence.transport.egressStartedAt).toBeTruthy()
+    expect(evidence.transport.egressStoppedAt).toBeTruthy()
     expect(evidence.replay.state).toBe('ready')
     expect(evidence.replay.inputId).toBe(evidence.input.inputId)
     expect(evidence.replay.videoId).toBeTruthy()
@@ -222,6 +236,11 @@ test.describe('Credi LIVE release — real Preview transport and replay', () => 
         target: 'Vercel Preview',
         roomId: evidence.room.id,
         inputId: evidence.input.inputId,
+        livekitRoomName: evidence.transport.livekitRoomName,
+        egressId: evidence.transport.egressId,
+        egressState: evidence.transport.egressState,
+        egressStartedAt: evidence.transport.egressStartedAt,
+        egressStoppedAt: evidence.transport.egressStoppedAt,
         videoId,
         roomStartedAt: evidence.room.startedAt,
         broadcastStartedAt: evidence.room.currentBroadcastStartedAt,
