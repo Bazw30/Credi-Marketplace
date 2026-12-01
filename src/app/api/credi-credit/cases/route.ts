@@ -34,7 +34,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!isSameOrigin(request)) return json({ success: false, code: "CSRF_VALIDATION_FAILED" }, 403);
+  const originPresent = Boolean(request.headers.get("origin") || request.headers.get("referer"));
+  if (!originPresent || !isSameOrigin(request)) {
+    return json({ success: false, code: "CSRF_VALIDATION_FAILED" }, 403);
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 8192) {
+    return json({ success: false, code: "REQUEST_TOO_LARGE" }, 413);
+  }
 
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
@@ -67,7 +75,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const rawBody = await request.text().catch(() => "");
+  if (new TextEncoder().encode(rawBody).byteLength > 8192) {
+    return json({ success: false, code: "REQUEST_TOO_LARGE" }, 413);
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return json({ success: false, code: "INVALID_JSON" }, 400);
+  }
+
   const parsed = creditRequestSchema.safeParse(body);
   if (!parsed.success) return json({ success: false, code: "INVALID_CREDIT_REQUEST" }, 400);
   const input = parsed.data;
