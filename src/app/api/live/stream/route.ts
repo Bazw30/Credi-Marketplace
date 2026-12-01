@@ -123,6 +123,14 @@ export async function POST(request: Request) {
             dash: input.playback?.dash || null,
           },
         },
+        transport: {
+          provider: metadata.transport === 'livekit-cloudflare-stream' ? 'livekit-cloudflare-stream' : 'unknown',
+          livekitRoomName: typeof metadata.livekit_room_name === 'string' ? metadata.livekit_room_name : null,
+          egressId: typeof metadata.livekit_egress_id === 'string' ? metadata.livekit_egress_id : null,
+          egressState: typeof metadata.livekit_egress_state === 'string' ? metadata.livekit_egress_state : 'not_started',
+          egressStartedAt: typeof metadata.livekit_egress_started_at === 'string' ? metadata.livekit_egress_started_at : null,
+          egressStoppedAt: typeof metadata.livekit_egress_stopped_at === 'string' ? metadata.livekit_egress_stopped_at : null,
+        },
         events: history,
         replay: {
           state: metadata.cloudflare_replay_sync_state || 'not_checked',
