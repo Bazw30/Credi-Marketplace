@@ -15,8 +15,8 @@ Rama: `audit/credi-master-gap-register-20261201`
 | Versiones exclusivas de Producción | 12 |
 | Versiones exclusivas de Preview | 31 |
 | Identificadores divergentes | 43 |
-| Archivos SQL locales | 265 |
-| Prefijos locales únicos | 265 |
+| Archivos SQL locales | 267 |
+| Prefijos locales únicos | 267 |
 | Identificadores remotos sin archivo local | 0 |
 | Archivos locales sin versión remota | 3 |
 
@@ -62,8 +62,10 @@ No todas las 43 versiones exclusivas estaban ausentes del repositorio. Los archi
 - `20261201130000_credi_credit_business_intake_human_review.sql`
 - `20261201140000_remove_raw_ip_from_audit_and_rate_limits.sql`
 - `20261201150000_credi_spatial_assets_anon_acl_hardening.sql`
+- `20261201160000_credi_kyc_reject_null_payloads.sql`
+- `20261201170000_credi_privileged_rpc_input_and_abuse_hardening.sql`
 
-Las tres son locales y no están registradas en ninguno de los dos proyectos. La tercera es condicional y no hace nada cuando la tabla `product_spatial_assets` no existe. No se deben aplicar hasta tener respaldos completos y restore test aprobados.
+Las cinco son locales y no están registradas en ninguno de los dos proyectos. La migración espacial es condicional y no hace nada cuando la tabla `product_spatial_assets` no existe. La migración de hardening RPC también opera de forma condicional sobre funciones que hoy solo aparecen en Preview. No se deben aplicar hasta tener respaldos completos y restore test aprobados.
 
 
 ## Diferencias de esquema y Storage verificadas en lectura remota
