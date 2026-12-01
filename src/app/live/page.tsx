@@ -1,15 +1,23 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BarChart3, CalendarClock, Camera, CircleStop, Eye, Heart, KeyRound, MessageCircle, Package, Play, Radio, ShieldCheck, Sparkles, Users, Video } from 'lucide-react'
+import Script from 'next/script'
+import { BarChart3, CalendarClock, CircleStop, Heart, MessageCircle, Package, Radio, ShieldCheck, Sparkles, Users, Video } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import DomainBridge from '@/components/portal/DomainBridge'
 import { CrediLiveChat } from '@/components/live/CrediLiveChat'
 
 type Room={id:string;host_user_id:string;title:string;status:string;viewer_count:number;started_at:string|null;ended_at?:string|null;description:string;cover_media:unknown;scheduled_at:string|null;replay_url:string|null;playback_url:string|null;stream_provider:string;viewer_peak:number;likes_count:number;shares_count:number;settings:Record<string,unknown>}
 type Product={room_id:string;product_id:string;position:number;is_pinned:boolean;pinned_at:string|null;products?:{id:string;title:string;price:number;image_url:string|null}|null}
-type LiveTransport={inputId:string;rtmps:{url:string;streamKey:string}|null;srt:{url:string;streamId:string;passphrase:string}|null;playback:{hls?:string;dash?:string}|null;status?:string|null;statusCategory?:string;enabled?:boolean;diagnostics?:{state:string;status:string;enabled:boolean;ingest:{rtmps:boolean;srt:boolean};playback:{hls:boolean;dash:boolean};recording:string;checkedAt:string}}
+type LiveTransport={inputId:string;playback:{hls?:string;dash?:string}|null;status?:string|null;statusCategory?:string;enabled?:boolean;diagnostics?:{state:string;status:string;enabled:boolean;ingest:{livekitEgress:boolean};playback:{hls:boolean;dash:boolean};recording:string;checkedAt:string}}
 type ReplaySync={state:'ready'|'processing'|'not_found';videoId:string|null;playbackUrl:string|null;dashUrl:string|null;checkedAt:string}
+type LiveKitBrowserSdk={
+  Room:new(options?:Record<string,unknown>)=>any
+  Track:{Source:{Camera:string}}
+}
+declare global {
+  interface Window { LivekitClient?:LiveKitBrowserSdk }
+}
 
 export default function LivePage(){
   const [rooms,setRooms]=useState<Room[]>([])
@@ -22,14 +30,14 @@ export default function LivePage(){
   const [selected,setSelected]=useState<Room|null>(null)
   const [products,setProducts]=useState<Product[]>([])
   const [productId,setProductId]=useState('')
-  const [cameraOn,setCameraOn]=useState(false)
-  const [mediaReady,setMediaReady]=useState(false)
-  const previewRef=useRef<HTMLVideoElement>(null)
-  const streamRef=useRef<MediaStream|null>(null)
+  const previewContainerRef=useRef<HTMLDivElement>(null)
+  const roomRef=useRef<any>(null)
+  const [livekitReady,setLivekitReady]=useState(false)
+  const [publisherConnected,setPublisherConnected]=useState(false)
+  const [publisherBusy,setPublisherBusy]=useState(false)
+  const [publisherEgressId,setPublisherEgressId]=useState<string|null>(null)
   const [transport,setTransport]=useState<LiveTransport|null>(null)
   const [transportBusy,setTransportBusy]=useState(false)
-  const [ingestProtocol,setIngestProtocol]=useState<'rtmps'|'srt'>('rtmps')
-  const [showSecrets,setShowSecrets]=useState(false)
   const [replaySync,setReplaySync]=useState<ReplaySync|null>(null)
   const replaySyncRequestedRef=useRef<string|null>(null)
   const playbackPreviewUrl=selected?.status==='ended'?(selected.replay_url||selected.playback_url):selected?.playback_url
@@ -78,9 +86,9 @@ export default function LivePage(){
         }
       }else{
         setTransport(data)
-        if(action==='provision')setMessage('Entrada Cloudflare provisionada. Elige RTMPS o SRT y configura tu codificador. La sala no se marcará como LIVE hasta recibir señal.')
-        if(action==='diagnostics')setMessage('Diagnóstico actualizado desde Cloudflare Stream.')
-        if(action==='recover')setMessage(data.recovered?'Entrada reactivada. Comprueba el codificador y vuelve a diagnosticar.':'La entrada ya estaba habilitada. El diagnóstico indica el estado actual del proveedor.')
+        if(action==='provision')setMessage('Live Input de Cloudflare vinculado a la sala. Credi publicará cámara y micrófono mediante LiveKit y su salida Egress entregará el vídeo a Cloudflare.')
+        if(action==='diagnostics')setMessage('Diagnóstico actualizado: sala LiveKit, salida Egress y reproducción Cloudflare.')
+        if(action==='recover')setMessage(data.recovered?'Entrada Cloudflare reactivada. Comprueba el estado de LiveKit Egress.':'La entrada Cloudflare ya estaba habilitada.')
       }
     }catch(error){
       if(action==='sync-replay')setReplaySync({state:'processing',videoId:null,playbackUrl:null,dashUrl:null,checkedAt:new Date().toISOString()})
@@ -129,29 +137,93 @@ export default function LivePage(){
     return ()=>{cancelled=true;window.clearInterval(interval)}
   },[selected?.id,selected?.status,replaySync?.state])
 
-  async function preflight(){
-    if(cameraOn){
-      streamRef.current?.getTracks().forEach(track=>track.stop())
-      streamRef.current=null
-      setCameraOn(false)
-      setMediaReady(false)
-      if(previewRef.current)previewRef.current.srcObject=null
+  async function stopPublisher(){
+    const room=roomRef.current
+    if(room){
+      try{await room.localParticipant?.setCameraEnabled?.(false)}catch{}
+      try{await room.localParticipant?.setMicrophoneEnabled?.(false)}catch{}
+      try{await room.disconnect()}catch{}
+      roomRef.current=null
+    }
+    if(previewContainerRef.current)previewContainerRef.current.replaceChildren()
+    setPublisherConnected(false)
+    setPublisherEgressId(null)
+  }
+
+  async function startPublisher(){
+    if(!selected||publisherBusy)return
+    if(publisherConnected){
+      setPublisherBusy(true)
+      try{
+        const response=await fetch('/api/live/livekit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({roomId:selected.id,action:'stop-egress'})})
+        const data=await response.json().catch(()=>({}))
+        if(!response.ok)throw new Error(data.error||'No se pudo detener la salida LIVE.')
+        await stopPublisher()
+        setMessage('La emisión se detuvo. La sala permanece disponible hasta que finalices la sesión.')
+      }catch(error){
+        setMessage(error instanceof Error?error.message:'No se pudo detener la emisión.')
+      }finally{setPublisherBusy(false)}
       return
     }
-    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
-      setMessage('La prueba de cámara requiere HTTPS y permisos del navegador.')
+
+    if(!window.isSecureContext){
+      setMessage('La emisión desde el navegador requiere HTTPS.')
       return
     }
+    if(!livekitReady||!window.LivekitClient){
+      setMessage('El módulo LiveKit todavía se está preparando. Vuelve a intentarlo en unos instantes.')
+      return
+    }
+
+    setPublisherBusy(true)
+    setMessage('Preparando la sala LiveKit y la entrada de Cloudflare…')
+    let room:any=null
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
-      const videoTrack=stream.getVideoTracks()[0]
-      const audioTrack=stream.getAudioTracks()[0]
-      if(!videoTrack||!audioTrack){stream.getTracks().forEach(track=>track.stop());throw new Error('El navegador no entregó una pista de cámara y otra de micrófono.')}
-      streamRef.current=stream
-      setCameraOn(true)
-      setMediaReady(videoTrack.readyState==='live'&&audioTrack.readyState==='live')
-      setMessage('Fuente de cámara y audio listas para previsualización vertical. Para transmitir, usa un codificador compatible con RTMPS o SRT y las credenciales privadas de esta sala.')
-    }catch(error){setMessage(error instanceof Error?error.message:'No fue posible activar cámara y micrófono.')}
+      const provisionResponse=await fetch('/api/live/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({roomId:selected.id,action:'provision'})})
+      const provision=await provisionResponse.json().catch(()=>({}))
+      if(!provisionResponse.ok)throw new Error(provision.error||'No se pudo provisionar la entrada LIVE de Cloudflare.')
+      setTransport(provision)
+
+      const tokenResponse=await fetch('/api/live/livekit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({roomId:selected.id,action:'token'})})
+      const tokenData=await tokenResponse.json().catch(()=>({}))
+      if(!tokenResponse.ok)throw new Error(tokenData.error||'No se pudo autorizar la conexión LiveKit.')
+
+      const LiveKit=window.LivekitClient
+      if(!LiveKit)throw new Error('El módulo LiveKit no está disponible en este navegador.')
+      room=new LiveKit.Room({adaptiveStream:true,dynacast:true})
+      roomRef.current=room
+      await room.connect(tokenData.serverUrl,tokenData.participantToken)
+      await room.localParticipant.enableCameraAndMicrophone()
+
+      const cameraPublication=room.localParticipant.getTrackPublication(LiveKit.Track.Source.Camera)
+      const cameraElement=cameraPublication?.track?.attach?.()
+      if(cameraElement instanceof HTMLVideoElement){
+        cameraElement.autoplay=true
+        cameraElement.muted=true
+        cameraElement.playsInline=true
+        cameraElement.className='h-full w-full object-cover'
+        previewContainerRef.current?.replaceChildren(cameraElement)
+      }
+      setPublisherConnected(true)
+
+      const egressResponse=await fetch('/api/live/livekit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({roomId:selected.id,action:'start-egress'})})
+      const egress=await egressResponse.json().catch(()=>({}))
+      if(!egressResponse.ok)throw new Error(egress.error||'LiveKit no pudo iniciar la salida de vídeo hacia Cloudflare Stream.')
+      setPublisherEgressId(typeof egress.egressId==='string'?egress.egressId:null)
+      setMessage('Credi está publicando cámara y micrófono por LiveKit. LiveKit Egress entrega la señal al Live Input de Cloudflare; la sala cambiará a LIVE cuando Cloudflare confirme la conexión.')
+      await loadTransport(selected.id)
+    }catch(error){
+      if(room){
+        try{await room.disconnect()}catch{}
+        if(roomRef.current===room)roomRef.current=null
+      }
+      if(previewContainerRef.current)previewContainerRef.current.replaceChildren()
+      setPublisherConnected(false)
+      setPublisherEgressId(null)
+      setMessage(error instanceof Error?error.message:'No se pudo iniciar la emisión desde Credi LIVE.')
+    }finally{
+      setPublisherBusy(false)
+    }
   }
 
   async function createRoom(event:React.FormEvent<HTMLFormElement>){
@@ -185,7 +257,10 @@ export default function LivePage(){
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error||'No fue posible actualizar el LIVE.')
       setSelected(data.room)
-      setMessage(action==='end'?'LIVE finalizado correctamente.':'LIVE actualizado correctamente.')
+      if(action==='end'){
+        if(roomRef.current)await stopPublisher()
+        setMessage('LIVE finalizado. Cloudflare procesará la grabación y Credi sincronizará el replay cuando esté listo.')
+      }else setMessage('LIVE actualizado correctamente.')
       await load()
     }catch(error){setMessage(error instanceof Error?error.message:'No fue posible actualizar el LIVE.')}
     finally{setBusy(false)}
@@ -209,18 +284,10 @@ export default function LivePage(){
     await loadProducts(selected.id)
   }
 
-  useEffect(()=>{
-    const video=previewRef.current
-    const stream=streamRef.current
-    if(!cameraOn||!video||!stream)return
-    video.srcObject=stream
-    void video.play().catch(()=>setMessage('La cámara está autorizada, pero el navegador no pudo iniciar la previsualización.'))
-    return ()=>{if(video.srcObject===stream)video.srcObject=null}
-  },[cameraOn])
-
-  useEffect(()=>()=>streamRef.current?.getTracks().forEach(track=>track.stop()),[])
+  useEffect(()=>()=>{void roomRef.current?.disconnect()},[])
 
   return <main className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6 lg:px-8">
+    <Script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js" strategy="afterInteractive" onReady={()=>setLivekitReady(Boolean(window.LivekitClient))}/>
     <div className="mx-auto max-w-7xl space-y-7">
       <DomainBridge context="live" />
       <header className="overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] ">
@@ -231,7 +298,7 @@ export default function LivePage(){
               <h1 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">Studio LIVE pensado para vender, conversar y medir.</h1>
               <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-200 sm:text-base">Programa eventos, prepara cámara y micrófono, organiza productos, fija ofertas y controla la experiencia desde Credi.</p>
             </div>
-            <button type="button" onClick={()=>void preflight()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-cyan-200">{cameraOn?<CircleStop className="size-4"/>:<Camera className="size-4"/>}{cameraOn?'Detener prueba':'Probar cámara y micrófono'}</button>
+            <button type="button" onClick={()=>void startPublisher()} disabled={!selected||publisherBusy||(!livekitReady&&!publisherConnected)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50">{publisherConnected?<CircleStop className="size-4"/>:<Radio className="size-4"/>}{publisherBusy?'Conectando…':publisherConnected?'Detener emisión':'Iniciar emisión Credi LIVE'}</button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-px bg-[var(--border)] sm:grid-cols-4">
@@ -245,26 +312,25 @@ export default function LivePage(){
         <section className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5  sm:p-7">
           <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[var(--primary)]">Control Room</p><h2 className="mt-1 text-2xl font-black">{selected?.title||'Selecciona o crea un LIVE'}</h2></div>{selected&&<span className="rounded-full bg-[var(--primary)]/10 px-3 py-1.5 text-xs font-black uppercase text-[var(--primary)]">{selected.status}</span>}</div>
 
-          <div className="mx-auto mt-5 aspect-[9/16] max-h-[70vh] max-w-[405px] overflow-hidden rounded-[1.5rem] bg-slate-950">
-            {playbackPreviewUrl?<video src={playbackPreviewUrl} controls playsInline className="h-full w-full object-cover"/>:
-              <div className="relative flex h-full flex-col items-center justify-center p-8 text-center text-white">
-                {cameraOn&&<video ref={previewRef} muted playsInline className="absolute inset-0 h-full w-full object-cover"/>}
-                <div className="pointer-events-none relative z-10 max-w-md rounded-2xl border border-white/10 bg-slate-950/65 px-5 py-4 shadow-lg backdrop-blur-sm">
-                  <Video className="mx-auto size-9 text-cyan-300"/>
-                  <p className="mt-2 font-black">{mediaReady?'Preflight listo':'Transporte LIVE de producción'}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-300">{mediaReady?'Cámara y micrófono disponibles para previsualización local.':'Provisiona Cloudflare Stream para obtener RTMPS y SRT, comprobar la conexión y sincronizar automáticamente la grabación de cada sesión.'}</p>
-                </div>
-              </div>}
+          <div className="mx-auto mt-5 flex aspect-[9/16] max-h-[70vh] max-w-[405px] items-center justify-center overflow-hidden rounded-[1.5rem] bg-slate-950">
+            {publisherConnected
+              ? <div ref={previewContainerRef} className="h-full w-full"/>
+              : playbackPreviewUrl
+                ? <video src={playbackPreviewUrl} controls playsInline className="h-full w-full object-cover"/>
+                : <div className="max-w-md p-8 text-center text-white">
+                    <Video className="mx-auto size-9 text-cyan-300"/>
+                    <p className="mt-2 font-black">Credi LIVE Studio</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-300">{livekitReady?'Conecta cámara y micrófono directamente con LiveKit. La señal se distribuirá por Cloudflare Stream.':'Preparando el módulo de emisión de Credi LIVE…'}</p>
+                  </div>}
           </div>
 
           {selected&&<div className="mt-5 flex flex-wrap gap-2">
-            {selected.status==='scheduled'&&<button type="button" onClick={()=>void updateRoom(selected.id,'start')} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-black text-white"><Play className="size-4"/> Iniciar LIVE</button>}
-            {selected.status==='live'&&<button type="button" onClick={()=>void updateRoom(selected.id,'end')} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white"><CircleStop className="size-4"/> Finalizar LIVE</button>}
+            {selected.status==='live'&&<button type="button" onClick={()=>void updateRoom(selected.id,'end')} disabled={busy||publisherBusy} className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white"><CircleStop className="size-4"/> Finalizar LIVE</button>}
             {selected.status==='scheduled'&&<button type="button" onClick={()=>void updateRoom(selected.id,'cancel')} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-black">Cancelar</button>}
           </div>}
 
           {selected&&<section className="mt-6 rounded-2xl border border-cyan-500/20 bg-[var(--surface)] p-4">
-            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.14em] text-cyan-700">Adaptador Credi · Cloudflare Stream</p><h3 className="mt-1 font-black">Entrada profesional multiprotocolo</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Vercel ejecuta el adaptador seguro; Cloudflare recibe y distribuye el vídeo; Supabase conserva el estado de sala y el replay.</p></div><KeyRound className="size-5 text-cyan-700"/></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.14em] text-cyan-700">Transporte LIVE de producción</p><h3 className="mt-1 font-black">LiveKit Cloud → Cloudflare Stream</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Credi abre la sala LiveKit y el Live Input de Cloudflare. El navegador publica cámara y micrófono por WebRTC; LiveKit Egress envía la señal al input. Cloudflare entrega HLS/DASH y conserva el replay.</p></div><Radio className="size-5 text-cyan-700"/></div>
 
             <div className="mt-4 flex flex-wrap gap-2">
               {!transport&&<button type="button" disabled={transportBusy} onClick={()=>void operateTransport('provision')} className="rounded-xl bg-cyan-700 px-3 py-2 text-xs font-black text-white disabled:opacity-50">{transportBusy?'Provisionando…':'Provisionar entrada LIVE'}</button>}
@@ -273,29 +339,16 @@ export default function LivePage(){
 
             {transport&&<div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Estado del transporte</p><span className="rounded-full bg-[var(--surface-secondary)] px-3 py-1 text-[10px] font-black uppercase">{transport.statusCategory||'sin diagnóstico'} · {transport.enabled?'habilitado':'deshabilitado'}</span></div>
-              <p className="mt-2 text-xs leading-5">{transport.status||'Cloudflare aún no informa un estado de conexión.'} · Grabación: {transport.diagnostics?.recording||'automática'}</p>
+              <p className="mt-2 text-xs leading-5">Cloudflare: {transport.status||'esperando señal'} · Egress LiveKit: {transport.diagnostics?.ingest?.livekitEgress?'activo':'sin salida activa'} · Grabación: {transport.diagnostics?.recording||'automática'}</p>
+              {publisherEgressId&&<p className="mt-1 text-[10px] text-[var(--muted)]">Egress ID: {publisherEgressId}</p>}
               <p className="mt-1 text-[10px] text-[var(--muted)]">Última comprobación: {transport.diagnostics?.checkedAt?new Date(transport.diagnostics.checkedAt).toLocaleString():'pendiente'}</p>
             </div>}
 
-            {transport&&<><div className="mt-4 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={()=>setIngestProtocol('rtmps')} disabled={!transport.rtmps} className={`rounded-xl px-3 py-2 text-xs font-black ${ingestProtocol==='rtmps'?'bg-cyan-700 text-white':'border border-[var(--border)]'} disabled:opacity-40`}>RTMPS</button>
-              <button type="button" onClick={()=>setIngestProtocol('srt')} disabled={!transport.srt} className={`rounded-xl px-3 py-2 text-xs font-black ${ingestProtocol==='srt'?'bg-cyan-700 text-white':'border border-[var(--border)]'} disabled:opacity-40`}>SRT</button>
-              <button type="button" onClick={()=>setShowSecrets(value=>!value)} className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-bold"><Eye className="size-3"/>{showSecrets?'Ocultar claves':'Mostrar claves'}</button>
-            </div>
-            {ingestProtocol==='rtmps'&&transport.rtmps&&<div className="mt-3 grid gap-3">
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Servidor RTMPS<input readOnly value={transport.rtmps.url} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Clave privada de emisión<input readOnly type={showSecrets?"text":"password"} value={transport.rtmps.streamKey} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
+            {transport&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Reproducción HLS<input readOnly value={transport.playback?.hls||''} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
+              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Reproducción DASH<input readOnly value={transport.playback?.dash||''} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
             </div>}
-            {ingestProtocol==='srt'&&transport.srt&&<div className="mt-3 grid gap-3">
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Servidor SRT<input readOnly value={transport.srt.url} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Stream ID<input readOnly value={transport.srt.streamId} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Passphrase privada<input readOnly type={showSecrets?"text":"password"} value={transport.srt.passphrase} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-            </div>}
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Playback HLS<input readOnly value={transport.playback?.hls||''} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-              <label className="text-[10px] font-black uppercase tracking-wide text-[var(--muted)]">Playback DASH<input readOnly value={transport.playback?.dash||''} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono"/></label>
-            </div></>}
-            <p className="mt-3 text-[10px] leading-5 text-[var(--muted)]">Perfil sugerido: vídeo vertical 1080 × 1920, 30 FPS, H.264 y audio AAC. Ajusta el codificador a las condiciones reales de red. Las credenciales solo llegan al propietario autenticado y no se guardan en Supabase. WHIP/WHEP no se mezcla con esta entrada grabable: este perfil conserva HLS/DASH y replay automático.</p>
+            <p className="mt-3 text-[10px] leading-5 text-[var(--muted)]">La clave de ingestión de Cloudflare permanece en el servidor. Solo LiveKit Egress la utiliza para entregar el flujo internamente; Credi nunca muestra esa clave al navegador.</p>
             {replaySync&&<p className="mt-3 rounded-lg bg-[var(--surface)] p-3 text-xs">Replay: <strong>{replaySync.state==='ready'?'disponible':replaySync.state==='processing'?'procesándose':'sin grabación detectada'}</strong>{replaySync.videoId? ` · ID ${replaySync.videoId}`:''}</p>}
           </section>}
 
