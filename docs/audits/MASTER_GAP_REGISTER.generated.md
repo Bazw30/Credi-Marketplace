@@ -10,8 +10,8 @@ Este archivo se genera localmente con scripts/generate-master-gap-register.mjs. 
 | Archivos de prueba detectados | 51 |
 | Componentes UI | 76 |
 | Servicios / librerías / configuración / Edge Functions | 164 |
-| Workflows CI/CD | 12 |
-| Filas del registro CSV | 916 |
+| Workflows CI/CD | 11 |
+| Filas del registro CSV | 915 |
 
 ## Relación por dominio
 
