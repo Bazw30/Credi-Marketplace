@@ -11,6 +11,21 @@ This branch closes a concrete defect in public referral-click tracking and adds 
 
 Never report a capability as complete merely because its route, table, UI, or draft record exists.
 
+## Estado real de los ocho ciclos — 2026-12-01
+
+| Ciclo | Estado | Evidencia actual | Bloqueo para certificar |
+|---|---|---|---|
+| 01 Captación y aprobación | PARTIAL | Formulario y tablas de solicitud existentes | Máquina de estados, revisión administrativa, elegibilidad, notificaciones y auditoría E2E |
+| 02 Enlaces y destinos | PARTIAL | Enlaces base y de producto; cambios de tasa protegidos | Validar destinos, persistencia de parámetros y uso de tasa aprobada en checkout |
+| 03 Distribución | PARTIAL | Compartir/copiar enlaces | OAuth y publicación externa automática con recibos verificables |
+| 04 Atribución | IMPLEMENTED_UNVERIFIED | Evento de clic idempotente y sin IP sin procesar | Integrar todas las entradas, sesión/consentimiento, first/last touch y pruebas reales |
+| 05 Conversión | BLOCKED | Checkout Stripe y webhook existentes en código | No hay órdenes ni productos de prueba; falta E2E pago→webhook→orden→ledger |
+| 06 Comisiones | PARTIAL | Libro `affiliate_commission_ledger`; tasas por producto protegidas | Confirmar snapshot de tasa por producto y reversos por reembolso/chargeback |
+| 07 Liquidación | BLOCKED | Wallet journals, ledger y settlement allocations existen | Conciliación de fondos y pruebas de payout en entorno de prueba |
+| 08 Analítica | PARTIAL | Panel lee el libro real y separa estados/monedas | Conciliar con wallet/settlement/Stripe y certificar denominadores, sesiones y campañas |
+
+
+
 ## Implemented in this branch
 
 1. Adds `affiliate_referral_events`, with a unique per-affiliate idempotency key, optional product-link/session/visitor/user references, UTM dimensions, internal landing path and referrer host. Raw IP addresses are not stored.
