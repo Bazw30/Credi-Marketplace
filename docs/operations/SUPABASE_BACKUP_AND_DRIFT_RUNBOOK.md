@@ -66,6 +66,17 @@ El script genera para cada proyecto:
 
 La salida se guarda bajo `%USERPROFILE%\CrediBackups\`, fuera del repositorio. Selecciona una ruta en un volumen cifrado (por ejemplo, BitLocker) o utiliza el workflow cifrado si está configurado. El script no imprime ni guarda las cadenas de conexión.
 
+### Alternativa: workflow cifrado en GitHub Actions
+
+El repositorio incluye .github/workflows/credi-supabase-logical-backups.yml, ahora limitado a ejecución manual. Para utilizarlo deben estar configurados previamente:
+- GitHub Actions secrets SUPABASE_PRODUCTION_DB_URL y SUPABASE_PREVIEW_DB_URL.
+- GitHub Actions variable CREDI_BACKUP_AGE_RECIPIENT con un destinatario público age1...
+- La clave privada age correspondiente debe conservarse fuera de GitHub, en un soporte seguro controlado por el propietario.
+
+En GitHub: Actions → Credi Supabase Logical Backups → Run workflow → activar confirm_backup=true. El workflow exporta ambos proyectos, calcula SHA-256, cifra los archivos y publica únicamente los artefactos .age (retención 7 días). Si faltan secretos o el destinatario, la ejecución debe fallar sin crear un respaldo aceptado.
+
+No se ejecutó el workflow en esta sesión; las credenciales de conexión y la clave privada no están disponibles aquí. Una vez descargado el artefacto, descífralo en un equipo autorizado y realiza la restauración aislada antes de aceptarlo como punto de recuperación.
+
 ### Alcance que no se debe confundir con respaldo total
 
 El comando oficial `supabase db dump` filtra esquemas administrados por Supabase, entre ellos `auth` y `storage`, además de esquemas de extensiones. En consecuencia, los tres archivos SQL no contienen por sí solos todos los datos internos de Auth ni los objetos binarios de Storage. Para una recuperación integral también debe existir una estrategia validada de backups administrados/PITR para los datos gestionados por Supabase, exportación separada de Storage objects y respaldo de Edge Functions, configuración Auth, secretos y webhooks. No declarar un DR/restore completo basándose únicamente en los tres SQL dumps.
