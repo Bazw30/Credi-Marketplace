@@ -312,16 +312,15 @@ export default function LivePage(){
         <section className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-5  sm:p-7">
           <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[var(--primary)]">Control Room</p><h2 className="mt-1 text-2xl font-black">{selected?.title||'Selecciona o crea un LIVE'}</h2></div>{selected&&<span className="rounded-full bg-[var(--primary)]/10 px-3 py-1.5 text-xs font-black uppercase text-[var(--primary)]">{selected.status}</span>}</div>
 
-          <div className="mx-auto mt-5 flex aspect-[9/16] max-h-[70vh] max-w-[405px] items-center justify-center overflow-hidden rounded-[1.5rem] bg-slate-950">
-            {publisherConnected
-              ? <div ref={previewContainerRef} className="h-full w-full"/>
-              : playbackPreviewUrl
-                ? <video src={playbackPreviewUrl} controls playsInline className="h-full w-full object-cover"/>
-                : <div className="max-w-md p-8 text-center text-white">
-                    <Video className="mx-auto size-9 text-cyan-300"/>
-                    <p className="mt-2 font-black">Credi LIVE Studio</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-300">{livekitReady?'Conecta cámara y micrófono directamente con LiveKit. La señal se distribuirá por Cloudflare Stream.':'Preparando el módulo de emisión de Credi LIVE…'}</p>
-                  </div>}
+          <div className="relative mx-auto mt-5 flex aspect-[9/16] max-h-[70vh] max-w-[405px] items-center justify-center overflow-hidden rounded-[1.5rem] bg-slate-950">
+            <div ref={previewContainerRef} className="absolute inset-0 h-full w-full"/>
+            {!publisherConnected && (playbackPreviewUrl
+              ? <video src={playbackPreviewUrl} controls playsInline className="absolute inset-0 h-full w-full object-cover"/>
+              : <div className="relative z-10 max-w-md p-8 text-center text-white">
+                  <Video className="mx-auto size-9 text-cyan-300"/>
+                  <p className="mt-2 font-black">Credi LIVE Studio</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-300">{livekitReady?'Conecta cámara y micrófono directamente con LiveKit. La señal se distribuirá por Cloudflare Stream.':'Preparando el módulo de emisión de Credi LIVE…'}</p>
+                </div>)}
           </div>
 
           {selected&&<div className="mt-5 flex flex-wrap gap-2">
