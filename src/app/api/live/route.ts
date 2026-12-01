@@ -91,8 +91,7 @@ export async function POST(request:Request) {
         version:'3.0',
         request_id:requestId,
         transport:'livekit-cloudflare-stream',
-        transport_state:(isCloudflareConfigured() && isLiveKitConfigured())?'provisioning':'not_configured',
-        ...(isLiveKitConfigured()?{livekit_room_name:liveKitRoomName(crypto.randomUUID())}:{})
+        transport_state:(isCloudflareConfigured() && isLiveKitConfigured())?'provisioning':'not_configured'
       }
     }).select('id,host_user_id,title,status,viewer_count,started_at,description,cover_media,scheduled_at,replay_url,playback_url,stream_provider,viewer_peak,likes_count,shares_count,settings,created_at').single()
 
