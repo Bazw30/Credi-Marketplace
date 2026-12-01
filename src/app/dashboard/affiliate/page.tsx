@@ -3,17 +3,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/context/AuthContext'
-import { createClient } from '@/lib/supabase/client'
 import { CANONICAL_APP_URL } from '@/lib/app-url'
 import DomainBridge from '@/components/portal/DomainBridge'
 
-interface AffiliateOrder { total_amount: number | null; status: string | null }
-interface AffiliateStats { totalReferrals: number; completedReferrals: number; pendingReferrals: number; totalSales: number; estimatedEarnings: number }
+interface CurrencyTotals { sales: number; pendingCommission: number; approvedCommission: number; paidCommission: number; reversedCommission: number }
+interface AffiliateStats { totalReferrals: number; completedReferrals: number; pendingReferrals: number; byCurrency: Record<string, CurrencyTotals>; unpricedAttributions: number }
 interface AffiliateIdentity { id: string; code: string; commission_rate: number }
-const EMPTY_STATS: AffiliateStats = { totalReferrals: 0, completedReferrals: 0, pendingReferrals: 0, totalSales: 0, estimatedEarnings: 0 }
+const EMPTY_STATS: AffiliateStats = { totalReferrals: 0, completedReferrals: 0, pendingReferrals: 0, byCurrency: {}, unpricedAttributions: 0 }
 
-function formatCurrency(value: number) { return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(value) }
-function isCompletedStatus(status: string | null) { return status === 'completed' || status === 'paid' || status === 'delivered' }
+function formatCurrencyTotals(byCurrency: Record<string, CurrencyTotals>, field: keyof CurrencyTotals) {
+  const values = Object.entries(byCurrency).filter(([, totals]) => totals[field] !== 0)
+  if (!values.length) return '—'
+  return values.sort(([a], [b]) => a.localeCompare(b)).map(([currency, totals]) => new Intl.NumberFormat('es-ES', { style: 'currency', currency, minimumFractionDigits: 2 }).format(totals[field])).join(' · ')
+}
 
 export default function AffiliateDashboardPage() {
   const { user, loading: authLoading } = useAuth()
@@ -27,20 +29,13 @@ export default function AffiliateDashboardPage() {
     if (!user) { setAffiliate(null); setStats(EMPTY_STATS); setLoading(false); return }
     setLoading(true); setError(null)
     try {
-      const supabase = createClient()
-      const { data: affiliateData, error: affiliateError } = await supabase.from('affiliates').select('id, code, commission_rate').eq('user_id', user.id).eq('is_active', true).maybeSingle()
-      if (affiliateError) throw affiliateError
-      if (!affiliateData) { setAffiliate(null); setStats(EMPTY_STATS); return }
-      const affiliateIdentity: AffiliateIdentity = { id: affiliateData.id, code: affiliateData.code, commission_rate: Number(affiliateData.commission_rate ?? 0) }
-      setAffiliate(affiliateIdentity)
-      const { data, error: ordersError } = await supabase.from('orders').select('total_amount, status').eq('affiliate_id', affiliateData.id)
-      if (ordersError) throw ordersError
-      const orders = (data ?? []) as AffiliateOrder[]
-      const completedOrders = orders.filter((order) => isCompletedStatus(order.status))
-      const pendingOrders = orders.filter((order) => !isCompletedStatus(order.status) && order.status !== 'cancelled')
-      const totalSales = completedOrders.reduce((sum, order) => sum + Number(order.total_amount ?? 0), 0)
-      const commissionRate = Number(affiliateIdentity.commission_rate)
-      setStats({ totalReferrals: orders.length, completedReferrals: completedOrders.length, pendingReferrals: pendingOrders.length, totalSales, estimatedEarnings: totalSales * commissionRate })
+      const response = await fetch('/api/affiliate/analytics', { cache: 'no-store' })
+      const payload = await response.json() as { affiliate?: AffiliateIdentity | null; stats?: AffiliateStats | null; error?: string; truncated?: boolean }
+      if (!response.ok) throw new Error(payload.error || 'AFFILIATE_ANALYTICS_FAILED')
+      if (!payload.affiliate || !payload.stats) { setAffiliate(null); setStats(EMPTY_STATS); return }
+      setAffiliate(payload.affiliate)
+      setStats(payload.stats)
+      if (payload.truncated) setError('El historial supera el límite de consulta; las métricas pueden estar incompletas.')
     } catch (err: unknown) {
       console.error('[AffiliateDashboard] Error cargando datos:', err)
       setError('No fue posible cargar la información de afiliado. Intenta nuevamente.')
@@ -59,7 +54,8 @@ export default function AffiliateDashboardPage() {
     <DomainBridge context="affiliate" />
     <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"><div><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-blue-500"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Programa de Afiliados</div><h1 className="text-3xl font-black tracking-tight sm:text-4xl">Centro de Afiliados</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">Comparte productos, genera ventas y consulta el rendimiento de tus referencias.</p></div><div className="flex flex-wrap gap-2"><Link href="/dashboard/affiliate/links" className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-bold shadow-sm hover:bg-muted">Enlaces por producto</Link><button type="button" onClick={() => void fetchAffiliateData()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-bold shadow-sm transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"><span className={loading ? 'animate-spin' : ''}>↻</span> Actualizar datos</button></div></header>
     {error && <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm font-medium text-red-500">{error}</p><button type="button" onClick={() => void fetchAffiliateData()} className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold hover:bg-muted">Reintentar</button></div>}
-    {loading ? <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl bg-muted" />)}</section> : <section aria-label="Estadísticas de afiliado" className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Referidos" value={String(stats.totalReferrals)} hint="Operaciones atribuidas" /><Stat label="Ventas completadas" value={String(stats.completedReferrals)} hint="Referencias convertidas" /><Stat label="Ventas generadas" value={formatCurrency(stats.totalSales)} hint="Operaciones completadas" /><Stat label="Comisión estimada" value={formatCurrency(stats.estimatedEarnings)} hint={affiliate ? `Tasa ${(affiliate.commission_rate * 100).toFixed(2)}%` : 'Sin perfil activo'} /></section>}
+    {loading ? <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">{[1,2,3,4].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl bg-muted" />)}</section> : <section aria-label="Estadísticas de afiliado" className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Referidos" value={String(stats.totalReferrals)} hint="Operaciones atribuidas" /><Stat label="Ventas completadas" value={String(stats.completedReferrals)} hint="Referencias convertidas" /><Stat label="Ventas atribuidas" value={formatCurrencyTotals(stats.byCurrency, "sales")} hint="Órdenes aprobadas o pagadas" /><Stat label="Comisión pendiente" value={formatCurrencyTotals(stats.byCurrency, "pendingCommission")} hint="Pendiente de revisión" /><Stat label="Comisión aprobada" value={formatCurrencyTotals(stats.byCurrency, "approvedCommission")} hint="Aprobada para liquidación" /><Stat label="Comisión pagada" value={formatCurrencyTotals(stats.byCurrency, "paidCommission")} hint="Registrada como pagada" /><Stat label="Comisión revertida" value={formatCurrencyTotals(stats.byCurrency, "reversedCommission")} hint="Reversos registrados" /></section>}
+    <p className="mb-6 text-xs leading-5 text-muted-foreground">Las métricas monetarias proceden de affiliate_commission_ledger y se agrupan por moneda. La conciliación final con wallet_ledger, settlement_allocations y Stripe sigue pendiente; estos importes no representan un saldo disponible para retirar.</p>
     <section className="rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8"><div className="mb-6 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-xl">🔗</div><h2 className="text-xl font-black">Tu enlace de afiliado</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Se genera con tu código de afiliado y utiliza siempre el dominio público canónico de Credi Marketplace.</p>{!affiliate ? <div className="mt-6 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-600">Tu cuenta todavía no tiene un perfil de afiliado activo.</div> : <div className="mt-6 flex flex-col gap-3 sm:flex-row"><input readOnly value={affiliateLink} aria-label="Enlace de afiliado" className="min-w-0 flex-1 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-foreground outline-none"/><button type="button" onClick={() => void handleCopy()} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground transition hover:opacity-90">{copied ? 'Copiado' : 'Copiar enlace'}</button></div>}</section>
   </div></main>
 }
